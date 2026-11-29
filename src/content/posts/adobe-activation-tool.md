@@ -89,11 +89,15 @@ Adobe Activation Tool 是面向 macOS 的通用激活工具：装完全家桶后
 6. **关自动更新**：Creative Cloud → 首选项 → 应用 → 关闭"自动更新"。否则新版推送会把补丁覆盖掉。
 
 ```bash
-# 在线版最小操作序列
-open "/Applications/Adobe Creative Cloud.app"      # 先把需要的应用装好
+# 先把需要的应用装好
+open "/Applications/Adobe Creative Cloud.app"
 pkill -x "Creative Cloud"
-open ~/Downloads/"Adobe Activation Tool".app        # 勾选产品 -> 开始
-sudo ./verify.sh                                    # 校验签名与补丁状态
+
+# 勾选产品，点开始
+open ~/Downloads/"Adobe Activation Tool".app
+
+# 校验签名与补丁状态
+sudo ./verify.sh
 ```
 
 > 成功率小技巧：①先断网再激活，减少"账号校验回写"导致的反复；②某个 App 没激活，单独重跑只勾它；③Acrobat 建议单独处理，它的授权链跟 CC 不同。
@@ -112,9 +116,14 @@ sudo ./verify.sh                                    # 校验签名与补丁状�
 6. **恢复网络**：hosts 规则保留，别删；删了 Adobe 可能回连并重置状态。
 
 ```bash
-sudo ./install.sh --offline --dry-run   # 先看会改哪些文件
-sudo ./install.sh --offline             # 正式打补丁
-./verify.sh                             # 核对签名 / 补丁 / 版本
+# 先看会改哪些文件
+sudo ./install.sh --offline --dry-run
+
+# 正式打补丁
+sudo ./install.sh --offline
+
+# 核对签名 / 补丁 / 版本
+./verify.sh
 ```
 
 hosts 片段：
@@ -138,12 +147,13 @@ hosts 片段：
 ### 5.1 定位校验点
 
 ```bash
-# 主程序里跟授权相关的字符串
-strings -a "/Applications/Adobe Photoshop 2026.app/Contents/MacOS/Adobe Photoshop 2026" \
-  | grep -iE 'licen|activ|trial|amtservices|verify' | head -30
+BIN="/Applications/Adobe Photoshop 2026.app/Contents/MacOS/Adobe Photoshop 2026"
 
-# 依赖了哪些授权框架
-otool -L "/Applications/Adobe Photoshop 2026.app/Contents/MacOS/Adobe Photoshop 2026" | grep -i adobe
+# 授权相关字符串
+strings -a "$BIN" | grep -iE 'licen|activ|trial|amtservices|verify' | head -30
+
+# 依赖的授权框架
+otool -L "$BIN" | grep -i adobe
 ```
 
 在 Hopper / IDA 里顺着这些字符串交叉引用，最终都会落到同一个分支：**trial 校验通过则继续，失败就弹试用框**。那个条件跳转就是要动的 `CHECK_FN`。
