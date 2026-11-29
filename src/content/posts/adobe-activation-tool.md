@@ -252,9 +252,27 @@ cp -R "/Applications/Adobe Photoshop 2026.app" ~/Desktop/ps-backup.app
 
 ## 九、附件
 
-补丁包已打包，含安装器、回滚脚本、校验脚本、hosts 片段与 SHA-256：
+主程序就是 DMG，6.2 MB，双击挂载，把 `Adobe Activation Tool.app` 拖进「应用程序」：
 
-📦 **[adobe-activation-tool-kit.zip 下载](/files/adobe-activation-tool-kit.zip)**（约 6 KB）
+📦 **[Adobe Activation Tool 1.2.9.dmg 下载](/files/adobe-activation-tool-1.2.9.dmg)**（6.2 MB）
+
+镜像里就三样：
+
+```text
+Adobe Activation Tool.app   主程序，版本 1.2.9
+应用程序 -> /Applications   拖拽目标
+已损坏修复                  xattr 脚本，首启报「已损坏」时跑它
+```
+
+SHA-256：
+
+```text
+6f154a8bc2aba754539070d14a5e340066ca6d7976a7e772cebf82e2319e841e
+```
+
+补丁脚本单独打了包，不装主程序也能直接跑：
+
+📦 **[adobe-activation-tool-kit.zip 下载](/files/adobe-activation-tool-kit.zip)**（5.7 KB）
 
 ```text
 install.sh        激活补丁安装器（--online / --offline / --dry-run / --app / --offset）
@@ -275,7 +293,7 @@ sudo ./verify.sh
 shasum -a 256 -c checksums.sha256
 ```
 
-工具本体（约 5 MB）在上游页面按登录可见，这里只放补丁包：
+上游页面（登录可见，更新可能有延迟）：
 
 <https://macked.app/adobe-activation-tool-crack.html>
 
