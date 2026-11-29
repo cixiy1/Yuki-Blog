@@ -1007,12 +1007,34 @@ me.delete("/posts/:id", requireAuth, sameOriginGuard, async (c) => {
 	}
 	const row = await findOwned(c, id);
 	if (!row) return c.json(POST_NOT_FOUND, 404);
-	if (!EDITABLE.has(row.status)) return c.json(lockedBody(row.status), 409);
 
-	await c.env.DB.prepare("DELETE FROM posts WHERE id = ?1 AND uid = ?2")
-		.bind(row.id, row.uid)
-		.run();
-	return c.json({ ok: true });
+	// 草稿、被退回：只有 D1 行，删行就完事
+	if (EDITABLE.has(row.status)) {
+		await c.env.DB.prepare("DELETE FROM posts WHERE id = ?1 AND uid = ?2")
+			.bind(row.id, row.uid)
+			.run();
+		return c.json({ ok: true });
+	}
+
+	// 已发布且落过仓库：文件和行一起删。只删其中一半，列表里就留下点不开的幽灵条目
+	if (row.status === "published" && row.repo_path) {
+		if (!isOwner(c)) {
+			return c.json(
+				{ error: "forbidden", message: "只有站主能删除已发布文章" },
+				403,
+			);
+		}
+		const result = await deleteRepoPostEverywhere(c, row.slug);
+		if (!result.ok) {
+			return c.json(
+				{ error: result.error, message: result.message },
+				result.status,
+			);
+		}
+		return c.json({ ok: true, building: true });
+	}
+
+	return c.json(lockedBody(row.status), 409);
 });
 
 me.post("/posts/:id/submit", requireAuth, sameOriginGuard, async (c) => {
@@ -1172,6 +1194,77 @@ const TOKEN_MISSING = {
 	message:
 		"还没配置 GitHub 令牌，去「站点设置 → 集成」里填一个带 Contents 写权限的",
 };
+
+/**
+ * 彻底删掉一篇仓库文章：删文件，再清掉 D1 里指向它的行。
+ *
+ * 只删文件会留下 status=published 的行：列表照旧把它列出来（origin 当成 repo），
+ * 点进去文件已经不存在，删除入口也没了，等于删不掉。文件本来就不在的（早先删过
+ * 一半，或直接在 git 里删的）按幂等处理，继续往下清行。
+ */
+async function deleteRepoPostEverywhere(
+	c: Context<AppEnv>,
+	slug: string,
+): Promise<{
+	ok: boolean;
+	status: 200 | 404 | 412 | 502;
+	error?: string;
+	message?: string;
+}> {
+	if (!slug)
+		return {
+			ok: false,
+			status: 404,
+			error: "not_found",
+			message: "文章不存在",
+		};
+
+	const path = await resolveRepoPath(c, slug);
+	if (!path)
+		return {
+			ok: false,
+			status: 404,
+			error: "not_found",
+			message: "文章不存在",
+		};
+
+	const token = await repoToken(c);
+	if (!token) return { ok: false, status: 412, ...TOKEN_MISSING };
+
+	const file = await readRepoFile(path, token);
+	if (file.ok && file.sha) {
+		const title = readScalar(
+			splitMarkdown(file.content ?? "").frontmatter,
+			"title",
+		);
+		const removed = await deleteRepoFile(
+			path,
+			token,
+			file.sha,
+			`chore(post): 删除《${title || path}》`,
+		);
+		if (!removed.ok) {
+			return {
+				ok: false,
+				status: 502,
+				error: "repo_delete_failed",
+				message: removed.message ?? "删除失败",
+			};
+		}
+	} else if (file.status !== 404) {
+		// 读不到不等于不存在：令牌失效、仓库改名这类问题要吐出来，别假装删掉了
+		return {
+			ok: false,
+			status: 502,
+			error: "repo_read_failed",
+			message: file.message ?? "读取失败",
+		};
+	}
+
+	// 文件不在了也要清行——这些行正是「删了还挂在列表里」的来源
+	await c.env.DB.prepare("DELETE FROM posts WHERE slug = ?1").bind(slug).run();
+	return { ok: true, status: 200 };
+}
 
 me.get("/repo-posts", requireAuth, async (c) => {
 	const slug = c.req.query("slug") ?? "";
@@ -1386,37 +1479,13 @@ me.delete("/repo-posts", requireAuth, sameOriginGuard, async (c) => {
 			403,
 		);
 	}
-	const path = await resolveRepoPath(c, c.req.query("slug") ?? "");
-	if (!path) return c.json({ error: "not_found", message: "文章不存在" }, 404);
-
-	const token = await repoToken(c);
-	if (!token) return c.json(TOKEN_MISSING, 412);
-
-	const file = await readRepoFile(path, token);
-	if (!file.ok || !file.sha) {
-		return c.json(
-			{ error: "repo_read_failed", message: file.message ?? "读取失败" },
-			502,
-		);
-	}
-
-	const title = readScalar(
-		splitMarkdown(file.content ?? "").frontmatter,
-		"title",
-	);
-	const result = await deleteRepoFile(
-		path,
-		token,
-		file.sha,
-		`chore(post): 删除《${title || path}》`,
-	);
+	const result = await deleteRepoPostEverywhere(c, c.req.query("slug") ?? "");
 	if (!result.ok) {
 		return c.json(
-			{ error: "repo_delete_failed", message: result.message ?? "删除失败" },
-			502,
+			{ error: result.error, message: result.message },
+			result.status,
 		);
 	}
-
 	return c.json({ ok: true, building: true });
 });
 

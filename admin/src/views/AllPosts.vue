@@ -5,7 +5,13 @@ import EmptyState from "../components/EmptyState.vue";
 import LoadingState from "../components/LoadingState.vue";
 import PageHeader from "../components/PageHeader.vue";
 import PostList from "../components/PostList.vue";
-import { listAllPosts, type PostSummary } from "../lib/posts";
+import { isAdmin } from "../lib/auth";
+import {
+	deletePost,
+	deleteRepoPost,
+	listAllPosts,
+	type PostSummary,
+} from "../lib/posts";
 import { go, goRepoEdit } from "../router";
 
 /**
@@ -15,7 +21,10 @@ import { go, goRepoEdit } from "../router";
 const posts = ref<PostSummary[]>([]);
 const loading = ref(true);
 const errorText = ref("");
+const notice = ref("");
 const keyword = ref("");
+/** 仓库文章的 id 都是 0，忙态按 slug 记 */
+const busySlug = ref("");
 
 const visible = computed(() => {
 	const query = keyword.value.trim().toLowerCase();
@@ -51,6 +60,33 @@ function open(post: PostSummary): void {
 	else go(`/posts/${post.id}`);
 }
 
+/**
+ * 删除：仓库文章删文件，D1 里的行删记录；两条路径都会把同 slug 的另一半一起清掉。
+ * 只删一半的话，列表会留下一行点不开的幽灵条目。
+ */
+async function onDelete(post: PostSummary): Promise<void> {
+	if (
+		!window.confirm(
+			`删除《${post.title}》？会从仓库删掉文件并触发构建，站点上这条链接就没了。`,
+		)
+	) {
+		return;
+	}
+	busySlug.value = post.slug;
+	errorText.value = "";
+	notice.value = "";
+	try {
+		if (post.origin === "repo") await deleteRepoPost(post.slug);
+		else await deletePost(post.id);
+		notice.value = `已删除《${post.title}》，约一分钟后站点上消失`;
+		await refresh();
+	} catch (error) {
+		errorText.value = error instanceof Error ? error.message : "删除失败";
+	} finally {
+		busySlug.value = "";
+	}
+}
+
 onMounted(refresh);
 </script>
 
@@ -73,6 +109,7 @@ onMounted(refresh);
 		</PageHeader>
 
 		<p v-if="errorText" class="error">{{ errorText }}</p>
+		<p v-if="notice" class="notice">{{ notice }}</p>
 
 		<LoadingState v-if="loading" :rows="5" />
 		<EmptyState
@@ -93,7 +130,27 @@ onMounted(refresh);
 			:count-text="summaryText"
 			sort-text="按发布时间倒序"
 			@open="open"
-		/>
+		>
+			<template #actions="{ post }">
+				<button
+					type="button"
+					class="btn-regular act"
+					@click="open(post)"
+				>
+					编辑
+				</button>
+				<button
+					v-if="isAdmin"
+					type="button"
+					class="btn-ghost act danger"
+					:disabled="busySlug === post.slug"
+					:title="`删除《${post.title}》`"
+					@click="onDelete(post)"
+				>
+					<AppIcon name="trash" :size="15" />
+				</button>
+			</template>
+		</PostList>
 
 		<p class="footnote">
 			这里的每一篇都对应 <code>src/content/posts/</code> 下的一个文件。列表是构建时的
@@ -146,6 +203,15 @@ onMounted(refresh);
 	border-radius: 0.6rem;
 	background: color-mix(in oklab, var(--admonitions-color-caution) 14%, transparent);
 	color: var(--admonitions-color-caution);
+	font-size: 0.8rem;
+}
+
+.notice {
+	margin: 0 0 0.75rem;
+	padding: 0.45rem 0.7rem;
+	border-radius: 0.6rem;
+	background: var(--btn-regular-bg);
+	color: var(--fg-90);
 	font-size: 0.8rem;
 }
 

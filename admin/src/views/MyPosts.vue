@@ -11,6 +11,7 @@ import { canReview, isAdmin } from "../lib/auth";
 import {
 	createPost,
 	deletePost,
+	deleteRepoPost,
 	isEditable,
 	listPosts,
 	type PostStatus,
@@ -24,6 +25,8 @@ import { go, goRepoEdit } from "../router";
 const posts = ref<PostSummary[]>([]);
 const loading = ref(true);
 const busyId = ref(0);
+/** 仓库文章没有 D1 行，id 都是 0，忙态只能按 slug 记 */
+const busySlug = ref("");
 const errorText = ref("");
 const notice = ref("");
 
@@ -155,6 +158,31 @@ async function onDelete(post: PostSummary): Promise<void> {
 	}
 }
 
+/**
+ * 仓库文章的删除：删文件的同时会清掉 D1 里同 slug 的行。
+ * 早先只删文件，行留着，列表照旧列出这篇——这就是「删了还在」的原因。
+ */
+async function onDeleteRepo(post: PostSummary): Promise<void> {
+	if (
+		!window.confirm(
+			`删除《${post.title}》？会从仓库删掉文件并触发构建，站点上这条链接就没了。`,
+		)
+	) {
+		return;
+	}
+	busySlug.value = post.slug;
+	errorText.value = "";
+	try {
+		await deleteRepoPost(post.slug);
+		notice.value = `已删除《${post.title}》，约一分钟后站点上消失`;
+		await refresh();
+	} catch (error) {
+		errorText.value = error instanceof Error ? error.message : "删除失败";
+	} finally {
+		busySlug.value = "";
+	}
+}
+
 /** 点行就进编辑器：仓库文章改文件，站内稿子进 D1 草稿页 */
 function openPost(post: PostSummary): void {
 	if (post.origin === "repo") goRepoEdit(post.slug);
@@ -231,6 +259,16 @@ onMounted(refresh);
 					>
 						<AppIcon name="external" :size="15" />
 					</a>
+					<button
+						v-if="isAdmin"
+						type="button"
+						class="btn-ghost act danger"
+						:disabled="busySlug === post.slug"
+						:title="`删除《${post.title}》`"
+						@click="onDeleteRepo(post)"
+					>
+						<AppIcon name="trash" :size="15" />
+					</button>
 				</template>
 				<template v-else>
 					<button
@@ -269,7 +307,10 @@ onMounted(refresh);
 						撤回
 					</button>
 					<button
-						v-if="isEditable(post.status)"
+						v-if="
+							isEditable(post.status) ||
+							(isAdmin && post.status === 'published' && post.repo_path)
+						"
 						type="button"
 						class="btn-ghost act danger"
 						:disabled="busyId === post.id"
