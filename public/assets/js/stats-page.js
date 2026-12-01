@@ -91,11 +91,28 @@
 		return value === null || value === undefined ? "—" : num(value);
 	}
 
+	/**
+	 * 整页共用的概览数据。
+	 *
+	 * 概览一次请求就带回「总览 + 本周 + 趋势 + 各篇阅读量」，
+	 * 三个渲染函数共用这一份，别再各自调 S.getOverview() ——
+	 * 并发调用时缓存还没写入，会打出好几个重复请求。
+	 */
+	var overviewPromise = null;
+
+	function loadOverview() {
+		if (!overviewPromise) {
+			overviewPromise = S.getOverview
+				? Promise.resolve(S.getOverview()).catch(function () { return null; })
+				: Promise.resolve(null);
+		}
+		return overviewPromise;
+	}
+
 	function renderOverview() {
-		var weekP = S.getWeekTotals ? S.getWeekTotals() : Promise.resolve(null);
-		return Promise.all([S.getSiteTotals(), weekP]).then(function (res) {
-			var t = res[0] || {};
-			var w = res[1] || {};
+		return loadOverview().then(function (data) {
+			var t = (data && data.totals) || {};
+			var w = (data && data.week) || {};
 			setText('[data-stat="pv"]', statText(t.pv));
 			setText('[data-stat="uv"]', statText(t.uv));
 			setText('[data-stat="pvToday"]', statText(t.pvToday));
@@ -117,9 +134,16 @@
 		var box = el("stats-trend");
 		if (!box) return Promise.resolve();
 
-		return S.getDaySeries(pageCfg().trendDays, function (done, total) {
-			status("正在读取趋势 " + done + "/" + total + " …");
-		}).then(function (series) {
+		return loadOverview().then(function (data) {
+			// 概览里已经带了 N 天序列，这里按页面配置的天数切片即可，不再单独请求
+			var total = pageCfg().trendDays;
+			var allDates = (data && data.series && data.series.dates) || [];
+			var allValues = (data && data.series && data.series.values) || [];
+			var start = Math.max(0, allDates.length - total);
+			var series = {
+				dates: allDates.slice(start),
+				values: allValues.slice(start),
+			};
 			var values = series.values || [];
 			var max = 0;
 			var sum = 0;
@@ -301,13 +325,31 @@
 			row.el.setAttribute("data-value", String(row.value));
 		}
 
-		return S.getPostValues(
-			ids,
-			function (done, total) {
-				status("正在读取各篇文章阅读量 " + done + "/" + total + " …");
-			},
-			false
-		).then(function (result) {
+		// 概览接口已经把「所有文章的阅读量」一起返回了（posts 数组），
+		// 这里直接用同一份数据，不再单独发 /api/stats/posts 请求。
+		// 概览取不到时再退回单独请求，保证排行榜不会空着。
+		var valuesPromise = loadOverview()
+			.then(function (overview) {
+				if (overview && overview.posts && overview.posts.length) {
+					var map = {};
+					for (var i = 0; i < overview.posts.length; i++) {
+						map[overview.posts[i].postId] = overview.posts[i].value;
+					}
+					return {
+						cached: true,
+						values: ids.map(function (id) {
+							return typeof map[id] === "number" ? map[id] : 0;
+						})
+					};
+				}
+				return S.getPostValues(ids, null, false);
+			})
+			.catch(function () {
+				return S.getPostValues(ids, null, false);
+			});
+
+		return valuesPromise
+		.then(function (result) {
 			// 用返回值把每行的阅读量写回（result.values 与 ids 一一对应）
 			var values = (result && result.values) || [];
 			for (var k = 0; k < ids.length; k++) {
@@ -382,9 +424,16 @@
 
 		status("正在读取数据 …");
 
-		// 先等本次访问的计数完成，概览数字才是「含本次访问」的最新值
+		// 先等本次访问的计数完成，概览数字才是「含本次访问」的最新值。
+		// 计数写完之后概览数据变了，清掉上一次的结果，重新取一份。
 		return Promise.resolve(S.ready)
 			.catch(function () {})
+			.then(function () {
+				overviewPromise = null;
+				if (S.clearCache) {
+					try { S.clearCache(); } catch (e) { /* 忽略 */ }
+				}
+			})
 			.then(renderOverview)
 			.then(renderRank)
 			.then(renderTrend)

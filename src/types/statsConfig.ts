@@ -18,17 +18,13 @@ export interface StatsPageConfig {
 export interface StatsConfig {
 	/** 总开关：关闭后不计数、不展示阅读量，/stats 页也不渲染 */
 	enable: boolean;
-	/** 计数后端地址（abacus 兼容接口） */
+	/** @deprecated 已改用站内 /api/stats，保留字段只为兼容旧配置 */
 	apiBase: string;
-	/** 计数命名空间，建议用站点域名避免与他人冲突。只允许 A-Za-z0-9_-. 且长度 3-64 */
+	/** @deprecated 同上 */
 	namespace: string;
 	/** 文章页显示阅读量 */
 	showPostView: boolean;
-	/**
-	 * 请求最小间隔（毫秒）。
-	 * 计数服务限流为 30 次 / 10 秒 / IP，即约 3 次/秒。
-	 * 默认 340ms 留出安全余量，太小会触发 429。
-	 */
+	/** @deprecated 自建接口没有限流，前端已不再使用该值 */
 	requestIntervalMs: number;
 	/** 同一路径在该分钟内重复浏览只计一次（防刷新/回退刷量），0 表示每次都计 */
 	dedupeMinutes: number;

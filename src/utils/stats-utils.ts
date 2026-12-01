@@ -5,9 +5,9 @@ import { getPostUrlBySlug, removeFileExtension } from "./url-utils";
 /**
  * 文章计数 id
  *
- * 计数服务（abacus）的 key 只接受 ^[A-Za-z0-9_\-.]{3,64}$，
- * 而本站的文章 slug 里有中文（如「小施施七夕快乐」），不能直接当 key。
+ * 文章 slug 里可能有中文（如「小施施七夕快乐」），不适合直接当数据库主键，
  * 这里对 slug 做 FNV-1a 32 位哈希后转 36 进制，前缀 p 保证长度不小于 3。
+ * 服务端 server/lib/post-views.ts 的 statsId() 是本函数的镜像，两边必须一致。
  *
  * ⚠️ 改动这个算法等于让已有阅读量「归零」（旧 key 对不上新 key），不要随意动。
  * 浏览器端不重复计算 id，只消费 Astro 渲染出来的 data-stats-id。

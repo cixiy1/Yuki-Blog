@@ -153,7 +153,7 @@ admin.get("/post-views", requireRole("reviewer"), async (c) => {
 		.slice(0, 100);
 	if (slugs.length === 0) return c.json({ views: {} });
 
-	const { views, error } = await readPostViews(c.env.ASSETS, slugs);
+	const { views, error } = await readPostViews(c.env.DB, slugs);
 	return c.json(error ? { views, error } : { views });
 });
 

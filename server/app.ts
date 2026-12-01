@@ -3,15 +3,12 @@ import { loadSession } from "./middleware/auth";
 import { noStore } from "./middleware/guard";
 import { admin } from "./routes/admin";
 import { auth } from "./routes/auth";
-import { collab } from "./routes/collab";
 import { comments, commentsAdmin } from "./routes/comments";
 import { health } from "./routes/health";
 import { me } from "./routes/me";
 import { media } from "./routes/media";
-import { orgs } from "./routes/orgs";
-import { pages } from "./routes/pages";
-import { seriesAdmin } from "./routes/series";
 import { siteConfig } from "./routes/site-config";
+import { stats } from "./routes/stats";
 import { uploads } from "./routes/uploads";
 import type { AppEnv } from "./types";
 
@@ -23,22 +20,18 @@ app.use("/api/*", loadSession);
 
 app.route("/api", health);
 app.route("/api/auth", auth);
+// 访问统计：自建计数，替代限流严重的第三方服务
+app.route("/api/stats", stats);
 app.route("/api/me", me);
 app.route("/api/media", media);
 app.route("/api/comments", comments);
-// 文章共创：邀请别人一起改这一篇
-app.route("/api/collab", collab);
-// 组织：建组、拉人、接受邀请（同时供文章的可见范围与共创引用）
-app.route("/api/orgs", orgs);
 // 站点配置：公开的热字段 + 管理端草稿/发布/密钥，路径自己带 /admin 前缀
 app.route("/api", siteConfig);
 app.route("/api/admin", admin);
+// 评论审核与开关：单独挂一次，权限守卫写在各自的 router 内部
 app.route("/api/admin", commentsAdmin);
-app.route("/api/admin", seriesAdmin);
 // 上传目录的兜底：构建没跑完时回源 GitHub raw（wrangler.jsonc 里 run_worker_first）
 app.route("/", uploads);
-// 文章页的访问控制：受限文章按会话判定，其余原样转发给静态资源
-app.route("/", pages);
 
 // API 未命中返回 JSON，不要落成 HTML 404。
 app.notFound((c) => {

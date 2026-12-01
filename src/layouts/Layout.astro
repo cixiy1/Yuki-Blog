@@ -157,9 +157,8 @@ const ogImageAlt = propsOgImageAlt ?? pageTitle;
 // 站内访问统计（阅读量 / 数据统计页）运行时配置，注入给 /assets/js/site-stats.js
 const statsRuntimeConfig = {
 	enable: statsConfig.enable,
-	apiBase: statsConfig.apiBase,
-	namespace: statsConfig.namespace,
-	requestIntervalMs: statsConfig.requestIntervalMs,
+	// 自建计数接口（D1）。前端只访问这里，不再直连第三方计数服务
+	endpoint: url("/api/stats"),
 	dedupeMinutes: statsConfig.dedupeMinutes,
 	leaderboardCacheTtlMs: statsConfig.leaderboardCacheTtlMs,
 	excludePaths: statsConfig.excludePaths,

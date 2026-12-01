@@ -5,6 +5,9 @@ export const noStore: MiddlewareHandler = async (c, next) => {
 	await next();
 	if (c.req.method === "GET" && c.req.path.startsWith("/api/media/")) return;
 	if (c.req.method === "GET" && c.req.path === "/api/site-config") return;
+	// 访问统计是公开只读、分钟级精度，允许 60 秒边缘缓存，避免每次打开都查 D1。
+	// 写入走 POST /api/stats/hit，不受这条豁免影响。
+	if (c.req.method === "GET" && c.req.path.startsWith("/api/stats")) return;
 	c.header("Cache-Control", "no-store");
 };
 
