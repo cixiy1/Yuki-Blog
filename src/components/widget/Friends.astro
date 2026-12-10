@@ -1,0 +1,70 @@
+---
+import { Icon } from "astro-icon/components";
+import WidgetLayout from "@/components/common/WidgetLayout.astro";
+import { getEnabledFriends, siteConfig } from "@/config";
+import I18nKey from "@/i18n/i18nKey";
+import { i18n } from "@/i18n/translation";
+import type { WidgetComponentConfig } from "@/types/config";
+
+interface Props {
+	class?: string;
+	style?: string;
+	widgetConfig?: WidgetComponentConfig;
+}
+
+const { class: className, style, widgetConfig } = Astro.props;
+
+const showTitle = widgetConfig?.showTitle !== false;
+
+// 首页展示的友链条数，超出部分走「全部友链」
+const limit = 5;
+
+const allFriends = siteConfig.pages.friends ? getEnabledFriends() : [];
+const friends = allFriends.slice(0, limit);
+const hasMore = allFriends.length > limit;
+---
+
+{
+	friends.length > 0 && (
+		<WidgetLayout
+			id="friends-widget"
+			name={i18n(I18nKey.friends)}
+			showTitle={showTitle}
+			class={className}
+			style={style}
+			moreUrl={hasMore ? "/friends/" : undefined}
+		>
+			<div class="flex flex-col">
+				{friends.map((item) => (
+					<a
+						href={item.siteurl}
+						target="_blank"
+						rel="noopener noreferrer"
+						class="flex items-center gap-2.5 rounded-lg px-3 py-2 transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-800"
+					>
+						<img
+							src={item.imgurl}
+							alt={item.title}
+							loading="lazy"
+							class="h-8 w-8 shrink-0 rounded-full bg-neutral-100 object-cover dark:bg-neutral-800"
+						/>
+						<div class="min-w-0 flex-1">
+							<div class="truncate text-sm font-medium text-neutral-800 dark:text-neutral-200">
+								{item.title}
+							</div>
+							{item.desc && (
+								<div class="truncate text-xs text-neutral-500 dark:text-neutral-400">
+									{item.desc}
+								</div>
+							)}
+						</div>
+						<Icon
+							name="material-symbols:chevron-right"
+							class="shrink-0 text-base text-neutral-400"
+						/>
+					</a>
+				))}
+			</div>
+		</WidgetLayout>
+	)
+}

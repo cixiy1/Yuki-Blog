@@ -25,6 +25,15 @@ const friendsPageConfigBase: FriendsPageConfig = {
 // 友链配置（默认值；管理端发布后由 site.json 的 `friends.links` 整体替换）
 const friendsLinksBase: FriendLink[] = [
 	{
+		title: "Yuki Community",
+		imgurl: "/assets/friends/yuki-community.png",
+		desc: "发图文、发视频，随手聊两句的小社区。",
+		siteurl: "http://114.55.174.101",
+		tags: ["社区"],
+		weight: 10,
+		enabled: true,
+	},
+	{
 		title: "Firefly Docs",
 		imgurl: "https://docs-firefly.cuteleaf.cn/logo.png",
 		desc: "Firefly主题模板文档",
