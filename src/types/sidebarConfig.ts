@@ -11,7 +11,8 @@ export type WidgetComponentType =
 	| "music"
 	| "siteInfo"
 	| "postStats"
-	| "dynamic";
+	| "dynamic"
+	| "friends";
 
 export type WidgetComponentConfig = {
 	type: WidgetComponentType; // 组件类型

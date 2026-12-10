@@ -94,6 +94,16 @@ export const sidebarLayoutConfig: SidebarLayoutConfig = {
 				collapseThreshold: 10,
 			},
 		},
+		{
+			// 组件类型：友链组件
+			type: "friends",
+			// 是否启用该组件
+			enable: true,
+			// 组件位置：粘性，跟随滚动
+			position: "sticky",
+			// 只在首页等非文章页显示
+			showOnPostPage: false,
+		},
 	],
 
 	// 右侧边栏组件配置列表
