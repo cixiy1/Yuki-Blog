@@ -64,7 +64,8 @@ export async function readRepoFile(
 	path: string,
 	token: string,
 ): Promise<RepoFile> {
-	if (!isPostPath(path)) return { ok: false, status: 400, message: "路径不合法" };
+	if (!isPostPath(path))
+		return { ok: false, status: 400, message: "路径不合法" };
 
 	const res = await fetch(
 		`${API}/repos/${REPO}/contents/${path}?ref=${encodeURIComponent(BRANCH)}`,
@@ -89,7 +90,8 @@ export async function writeRepoFile(
 	token: string,
 	message: string,
 ): Promise<RepoFile> {
-	if (!isPostPath(path)) return { ok: false, status: 400, message: "路径不合法" };
+	if (!isPostPath(path))
+		return { ok: false, status: 400, message: "路径不合法" };
 	const result = await putRepoFile({
 		repo: REPO,
 		path,
@@ -106,12 +108,14 @@ export async function writeRepoFile(
 	};
 }
 
-export async function deleteRepoFile(	path: string,
+export async function deleteRepoFile(
+	path: string,
 	token: string,
 	sha: string,
 	message: string,
 ): Promise<RepoFile> {
-	if (!isPostPath(path)) return { ok: false, status: 400, message: "路径不合法" };
+	if (!isPostPath(path))
+		return { ok: false, status: 400, message: "路径不合法" };
 
 	const res = await fetch(`${API}/repos/${REPO}/contents/${path}`, {
 		method: "DELETE",
@@ -124,7 +128,9 @@ export async function deleteRepoFile(	path: string,
 		return {
 			ok: false,
 			status: res.status,
-			message: detail ? `${explain(res.status)}：${detail}` : explain(res.status),
+			message: detail
+				? `${explain(res.status)}：${detail}`
+				: explain(res.status),
 		};
 	}
 	const data = (await res.json()) as { commit?: { sha?: string } };

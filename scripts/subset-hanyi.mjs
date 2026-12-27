@@ -1,6 +1,7 @@
 // 临时脚本：为汉仪瘦金书简生成文章用字子集 woff2
-import subsetFont from 'subset-font';
-import fs from 'node:fs';
+
+import fs from "node:fs";
+import subsetFont from "subset-font";
 
 // 《小施施七夕快乐》书信版（《二郎神·炎光谢》柳永，已多源核实）全部可见字符：
 // 全词 + 信头/落款/角标 + 常用标点/数字/字母兜底
@@ -9,10 +10,15 @@ const chars = `炎光谢过暮雨芳尘轻洒乍露冷风清庭户爽天如水�
 小施施七夕快乐愿得一人心白首不分离此信致
 ，。！？·——：；、"'（）…0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ `;
 
-const buf = fs.readFileSync('../fonts-src/hanyi-shoujinti.ttf');
+const buf = fs.readFileSync("../fonts-src/hanyi-shoujinti.ttf");
 const woff2 = await subsetFont(buf, chars, {
-  targetFormat: 'woff2',
-  preserveNameTable: true,
+	targetFormat: "woff2",
+	preserveNameTable: true,
 });
-fs.writeFileSync('public/assets/fonts/hanyi-shoujinti-subset.woff2', woff2);
-console.log('subset size:', (woff2.length / 1024).toFixed(1), 'KB', '(原 5.03MB)');
+fs.writeFileSync("public/assets/fonts/hanyi-shoujinti-subset.woff2", woff2);
+console.log(
+	"subset size:",
+	(woff2.length / 1024).toFixed(1),
+	"KB",
+	"(原 5.03MB)",
+);

@@ -934,7 +934,7 @@ me.put(
 					return c.json({ error: "unauthorized", message: "请先登录" }, 401);
 				}
 				const org = await orgById(c.env.DB, next);
-				if (!org || org.status !== "active") {
+				if (org?.status !== "active") {
 					return c.json({ error: "not_found", message: "组织不存在" }, 404);
 				}
 				if (

@@ -8,22 +8,20 @@ This repository is 雪穗博客 (yiyu14.top), a personal blog running the Firefl
 
 ## Project Structure & Module Organization
 
-Main source code lives in `src/`: routes in `src/pages`, layouts in `src/layouts`, reusable UI in `src/components`, styles in `src/styles`, content in `src/content`, helpers in `src/utils`, and Markdown/HTML plugins in `src/plugins`. Site configuration is split across `src/config` with matching type definitions in `src/types`; prefer imports from `@/config` when available. Static files served directly belong in `public`, source-managed images in `src/assets`, and automation in `scripts`. The local CMS app lives in `cms/`.
+Astro routes, layouts, and reusable UI live in `src/pages/`, `src/layouts/`, and `src/components/`. Keep site configuration in `src/config/` and matching definitions in `src/types/`. Prefer imports from `@/config`. Place source images in `src/assets/` and directly served files in `public/`. The Vue dashboard lives in `admin/`. The Worker API and D1 migrations live in `server/` and `server/db/migrations/`.
 
 ## Build, Test, and Development Commands
 
-Use `pnpm`; the `preinstall` script enforces it. Node.js >= 22 is required.
+Use Node.js 22.23.0 or later. Install dependencies with `pnpm install` from the repository root.
 
-- `pnpm dev` or `pnpm start`: run the local Astro dev server at `localhost:4321`.
-- `pnpm check`: run Astro diagnostics.
-- `pnpm type-check`: run TypeScript with `--noEmit --isolatedDeclarations` over `src/` and `scripts/`.
-- `pnpm format`: format `src` and `scripts` with Biome.
-- `pnpm lint`: run Biome checks with safe fixes on `src` and `scripts`.
-- `pnpm build`: generate GitHub card data, LQIPs, VNDB covers, the Astro build, pruned pio assets, font subsets, minified inline scripts, and the Pagefind index.
-- `pnpm preview`: preview the production build locally.
-- `pnpm new-post <filename>`: scaffold a new post.
-- `pnpm new-dynamic` (alias `pnpm new-d`): scaffold a new microblog entry.
-- `pnpm lqips`: regenerate LQIP data into `src/constants/lqips.json`.
+- `pnpm dev` starts Astro at `http://localhost:4321`. Use `pnpm admin:dev` for the dashboard.
+- `pnpm check` runs Astro diagnostics. `pnpm type-check` checks TypeScript in `src/`, `scripts/`, and `server/`.
+- `pnpm test` runs search and statistics regression tests with Node's test runner and in-memory SQLite.
+- `pnpm build` builds the dashboard, generates assets, renders Astro pages, and indexes them with Pagefind. Use `pnpm preview` to inspect the result.
+- `pnpm test:build` checks the generated pages, feeds, dashboard assets, and search index in `dist/` after a full build.
+- `pnpm format` and `pnpm lint` write Biome changes to `src/`, `scripts/`, `server/`, and `tests/`. Review the diff.
+- `pnpm new-post my-post` scaffolds a post. Use `pnpm new-dynamic` for a microblog entry.
+- `pnpm lqips` regenerates tracked image placeholders in `src/constants/lqips.json`.
 
 ## Architecture
 
@@ -73,7 +71,7 @@ Defined in `src/content.config.ts`:
 
 ## Build Pipeline
 
-Multi-step: `generate-github-card-data.ts` → `generate-lqips.ts` → `generate-vndb-covers.ts` → `astro build` → `prune-pio-assets.ts` → `subset-fonts.ts` → `minify-inline-scripts.ts` → Pagefind.
+The build runs `npm --prefix admin run build` → `generate-github-card-data.ts` → `generate-lqips.ts` → `generate-vndb-covers.ts` → `astro build` → `prune-pio-assets.ts` → `subset-fonts.ts` → `minify-inline-scripts.ts` → Pagefind.
 
 LQIP data is generated into `src/constants/lqips.json` and committed — regenerate with `pnpm lqips`. `generate-vndb-covers.ts` downloads VNDB cover art into `public/vndb-covers/` (gitignored) and no-ops unless `siteConfig.vndb` has a `userId`, `downloadCovers: true`, and `mode: "static"`. `prune-pio-assets.ts` deletes unused 看板娘 assets from `dist/` after the build (Live2D, Spine, or all of `dist/pio` depending on which widgets are disabled).
 
@@ -83,7 +81,7 @@ Biome is the formatter and linter: tabs for indentation, double quotes for JavaS
 
 ## Testing Guidelines
 
-There is no dedicated unit-test framework configured. Before submitting changes, run `pnpm check`, `pnpm type-check`, and `pnpm build` for rendering, content, or generated asset work. For visual or interactive changes, verify with `pnpm dev` or `pnpm preview` and include screenshots in the PR.
+Run `pnpm check`, `pnpm type-check`, `pnpm test`, `pnpm build`, and `pnpm test:build` before submitting changes. Name regression tests `tests/*.test.mjs`. For local API tests, run `pnpm db:migrate:local` and `pnpm exec wrangler dev --local` after building. Check direct loads and Swup navigation on desktop and mobile with `pnpm dev` or `pnpm preview`. Include screenshots for UI changes.
 
 ## Commit & Pull Request Guidelines
 
@@ -95,4 +93,4 @@ Do not commit secrets, tokens, or service keys in config files. Keep deployment-
 
 ## Deployment
 
-Pushing to `main` builds and deploys through Cloudflare Pages, roughly one minute. `vercel.json` and `wrangler.jsonc` are the theme's alternative deployment configs and are currently unused. Static output goes to `dist/`.
+Pushing to `main` triggers deployment. Static output goes to `dist/`. The Worker entry point and D1 bindings are configured in `wrangler.jsonc`. Use `pnpm exec wrangler deploy --dry-run` to verify bundling locally.
