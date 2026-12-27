@@ -11,32 +11,29 @@ import type { StatsConfig } from "../types/statsConfig";
 // 共 60 多个请求，必然撞 429，表现是日均显示「—」、排行榜停在「…」。
 // apiBase / namespace / requestIntervalMs 三个字段保留只为兼容，运行时已不再使用。
 //
-// 数据存在两张表里（迁移 0016_stats.sql）：
+// 数据存在三张表里（迁移 0016_stats.sql）：
+//   stats_seen       服务端路径和访客去重窗口
 //   stats_counter    按「天 + 计数器名」聚合，day='' 表示累计
 //   stats_post_view  单篇阅读量（id 由 src/utils/stats-utils.ts 对 slug 做哈希得到）
 //
 // 计数器名与原有口径一一对应：
 //   site / site_<d>              浏览量（同一页面 dedupeMinutes 内只计一次）
-//   visits / visits_<d>          访客（浏览器去重：累计永久、当日按天）
+//   visits / visits_<d>          访客（按浏览器本地记录估计，首次和当日分别计数）
 //   hits / hits_<d>              访问人次（完全不去重）
 //   p_<id>                       单篇文章阅读量
 //
-// ⚠️ 去重基线不同，三个「访客相关」数字的相互关系是：
-//     · Σ visits_<日>（取一周）＝「本周去重访客」，它把同一人跨天访问重复计了 ⇒ **可能大于 visits（总访客）**。
-//       这是口径差异而不是 bug（2026-10-10 用户曾就此发问），当前按用户要求保留该口径，
-//       只在 /stats 页用「去重 / 未去重」标签 + 小字说明把话说清楚。
-//     · 浏览量没有这个问题：site 与 site_<日> 在同一次写入里一起 +1。
-//
-// ⚠️ 换掉命名空间等于换了一套计数器，历史数据不会跟过来。
+// 周访客按每天去重后相加，同一人跨天会重复计入，可能超过累计访客数。
 // ============================================================================
+
+// 仅为旧版 /api/stats-config.json 保留。站内读写都使用 Worker。
+export const legacyStatsConfig = {
+	apiBase: "https://abacus.jasoncameron.dev",
+	namespace: "yiyu14.top",
+} as const;
 
 export const statsConfig: StatsConfig = {
 	enable: true,
-
-	// ⚠️ 以下三项已废弃：自建计数后前端不再直连第三方服务。
-	//    保留字段是为了不让类型检查报错、也方便将来需要回退时对照。
-	apiBase: "https://abacus.jasoncameron.dev",
-	namespace: "yiyu14.top",
+	...legacyStatsConfig,
 
 	// 文章页显示「N 阅读」
 	showPostView: true,

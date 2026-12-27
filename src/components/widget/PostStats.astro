@@ -18,7 +18,7 @@
  *   加密文章**不输出**该 JSON → 本卡片保持隐藏（解锁前不该露出字数等）。
  *
  * 阅读量那一行由 /assets/js/site-stats.js 填写（复用 [data-post-stats] 约定）：
- *   本脚本只负责把 data-stats-id 改成当前文章、并在变更后触发一次取值；
+ *   本脚本只负责把 data-stats-id 改成当前文章，取值由全局导航事件统一触发；
  *   计数服务取不到时该行保持隐藏，不会留占位符。
  */
 import { render } from "astro:content";
@@ -219,23 +219,6 @@ const statsId = current ? getStatsId(removeFileExtension(current.id)) : "";
 			}
 		}
 
-		/** site-stats.js 可能还没就绪，晚一点再补一次取值 */
-		function requestRecord(retry) {
-			if (window.YukiStats && typeof window.YukiStats.record === "function") {
-				try {
-					window.YukiStats.record();
-				} catch (e) {
-					/* 忽略 */
-				}
-				return;
-			}
-			if ((retry || 0) < 3) {
-				setTimeout(function () {
-					requestRecord((retry || 0) + 1);
-				}, 200);
-			}
-		}
-
 		function run() {
 			var root = rootEl();
 			if (!root) return;
@@ -252,7 +235,12 @@ const statsId = current ? getStatsId(removeFileExtension(current.id)) : "";
 			}
 
 			root.style.display = "";
-			if (readRow) readRow.setAttribute("data-stats-id", data.id);
+			if (readRow && readRow.getAttribute("data-stats-id") !== data.id) {
+				// 新阅读量返回前隐藏旧值，网络失败时也不能显示上一篇的数字。
+				readRow.style.display = "none";
+				readRow.removeAttribute("data-loaded");
+				readRow.setAttribute("data-stats-id", data.id);
+			}
 
 			// 与当前 DOM 已是同一篇（首屏 SSR 已渲染正确）→ 不动，避免无谓重排与重复取值
 			if (box && box.getAttribute("data-current-id") === data.id) return;
@@ -281,9 +269,6 @@ const statsId = current ? getStatsId(removeFileExtension(current.id)) : "";
 			}
 
 			if (box) box.setAttribute("data-current-id", data.id);
-
-			// 阅读量行换了 id，催 site-stats.js 重新取一次数
-			requestRecord(0);
 		}
 
 		function onNav() {

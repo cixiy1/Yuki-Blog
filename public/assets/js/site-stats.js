@@ -12,7 +12,7 @@
  * 口径（三种「量」不要互相比较）
  * ----------------------------
  *   浏览量 site   同一页面 dedupeMinutes 内重复打开只计一次
- *   访客   visits 浏览器永久去重（localStorage: ykstats.uv.once，一辈子只 +1）
+ *   访客   visits 按浏览器首次访问和每日首次访问分别计数（依赖本地存储）
  *   人次   hits   完全不去重，每次打开都 +1（仅受 2 秒导航防抖保护）
  *
  * 访客的「当日」值按浏览器当天去重（ykstats.uv.day），所以
@@ -28,7 +28,7 @@
  *   getDaySeries(days, cb)   → {dates, values}
  *   getPostValues(ids, cb)   → {values, cached}
  *   formatNumber(n)          数字格式化（1.2w）
- *   today()                  本地日期 YYYY-MM-DD
+ *   today()                  东八区日期 YYYY-MM-DD
  */
 (function () {
 	"use strict";
@@ -41,7 +41,6 @@
 	/* ------------------------------------------------------------------ */
 
 	var ENDPOINT = String(CFG.endpoint || "/api/stats").replace(/\/+$/, "");
-	var DEDUPE = clampInt(CFG.dedupeMinutes, 30, 0, 100000);
 	var POST_TTL = clampInt(CFG.leaderboardCacheTtlMs, 3600000, 60000, 7 * 86400000);
 	var EXCLUDES = Array.isArray(CFG.excludePaths) ? CFG.excludePaths : [];
 	var DEBUG = !!CFG.debug;
@@ -65,7 +64,7 @@
 
 	function storeGet(store, key) {
 		try {
-			return store.getItem(key);
+			return globalThis[store].getItem(key);
 		} catch (e) {
 			return null;
 		}
@@ -73,7 +72,7 @@
 
 	function storeSet(store, key, value) {
 		try {
-			store.setItem(key, value);
+			globalThis[store].setItem(key, value);
 		} catch (e) {
 			/* 隐私模式下可能抛错，忽略 */
 		}
@@ -91,7 +90,7 @@
 
 	function jsonSet(store, key, value) {
 		try {
-			store.setItem(key, JSON.stringify(value));
+			globalThis[store].setItem(key, JSON.stringify(value));
 		} catch (e) {
 			/* 忽略 */
 		}
@@ -101,14 +100,9 @@
 	/* 日期                                                                 */
 	/* ------------------------------------------------------------------ */
 
-	function dateStr(d) {
-		var m = d.getMonth() + 1;
-		var day = d.getDate();
-		return d.getFullYear() + "-" + (m < 10 ? "0" + m : m) + "-" + (day < 10 ? "0" + day : day);
-	}
-
 	function todayStr() {
-		return dateStr(new Date());
+		// 与 Worker 使用同一自然日，避免浏览器所在时区不同导致错计。
+		return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
 	}
 
 	/* ------------------------------------------------------------------ */
@@ -142,9 +136,10 @@
 	/* 请求                                                                 */
 	/* ------------------------------------------------------------------ */
 
-	function getJSON(url) {
+	function getJSON(url, refresh) {
 		return fetch(url, {
 			method: "GET",
+			cache: refresh ? "no-cache" : "default",
 			credentials: "same-origin",
 			headers: { accept: "application/json" },
 		})
@@ -198,13 +193,12 @@
 	 * 当前正文文章的统计 id。
 	 *
 	 * 正文区每次站内跳转都会被 Swup 换成新文章的 HTML，
-	 * 其中的 [data-post-stats] 徽章携带的是当前文章 id，可作为权威来源。
+	 * 文章 ID 由正文容器提供，与徽章是否可见无关。
 	 */
 	function currentArticleId() {
-		var el = document.querySelector(
-			"#swup-container [data-post-stats][data-stats-id], #content-wrapper [data-post-stats][data-stats-id]",
-		);
-		return el ? el.getAttribute("data-stats-id") : null;
+		// 只信任当前正文，避免切回非文章页时把访问计到旧侧栏的文章。
+		var article = document.querySelector("#swup-container [data-article-stats-id]");
+		return article ? article.getAttribute("data-article-stats-id") : null;
 	}
 
 	/**
@@ -222,6 +216,8 @@
 			var nodes = wraps[w].querySelectorAll("[data-post-stats][data-stats-id]");
 			for (var i = 0; i < nodes.length; i++) {
 				if (nodes[i].getAttribute("data-stats-id") !== id) {
+					nodes[i].style.display = "none";
+					nodes[i].removeAttribute("data-loaded");
 					nodes[i].setAttribute("data-stats-id", id);
 				}
 			}
@@ -310,25 +306,20 @@
 
 		var today = todayStr();
 
-		// 访客去重的判定在浏览器里：服务端看不到 localStorage
-		var uv = false;
-		if (storeGet(localStorage, LS_UV_ONCE) !== "1") {
-			storeSet(localStorage, LS_UV_ONCE, "1");
-			uv = true;
-		}
-		if (storeGet(localStorage, LS_UV_DAY) !== today) {
-			storeSet(localStorage, LS_UV_DAY, today);
-			uv = true;
-		}
+		var firstVisit = storeGet("localStorage", LS_UV_ONCE) !== "1";
+		var uv = storeGet("localStorage", LS_UV_DAY) !== today;
+		var postId = currentArticleId();
 
-		var postId = currentArticleId() || (ids.length === 1 ? ids[0] : null);
-
-		return postJSON(ENDPOINT + "/hit", { path: path, postId: postId, uv: uv })
+		return postJSON(ENDPOINT + "/hit", { path: path, postId: postId, uv: uv, firstVisit: firstVisit })
 			.then(function (res) {
-				// 写入成功后，阅读量由服务端回传的最新值刷新；没回传就单独取
-				return refreshBadges(ids, null).then(function () {
-					return res;
-				});
+				// 服务端确认成功后才记录，失败时下一次访问仍可重试。
+				if (res && res.ok === true) {
+					if (firstVisit) storeSet("localStorage", LS_UV_ONCE, "1");
+					if (uv && today === todayStr()) storeSet("localStorage", LS_UV_DAY, today);
+				}
+				var live = postId && res && typeof res.postViews === "number"
+					? { [postId]: res.postViews } : null;
+				return refreshBadges(ids, live);
 			})
 			.then(function () {
 				return ids;
@@ -339,15 +330,15 @@
 	/* 对外数据接口                                                         */
 	/* ------------------------------------------------------------------ */
 
-	/** 整页数据：一次请求。60 秒内的重复读取走 sessionStorage，减少 D1 查询 */
+	/** 整页数据：一次请求。30 秒内的重复读取走 sessionStorage，减少 D1 查询 */
 	function getOverview(force) {
-		var cache = jsonGet(sessionStorage, SS_OVERVIEW);
+		var cache = jsonGet("sessionStorage", SS_OVERVIEW);
 		if (!force && cache && cache.at && Date.now() - cache.at < 30000) {
 			return Promise.resolve(cache.data);
 		}
-		return getJSON(ENDPOINT).then(function (data) {
+		return getJSON(ENDPOINT, force).then(function (data) {
 			if (!data) return null;
-			jsonSet(sessionStorage, SS_OVERVIEW, { at: Date.now(), data: data });
+			jsonSet("sessionStorage", SS_OVERVIEW, { at: Date.now(), data: data });
 			return data;
 		});
 	}
@@ -393,7 +384,7 @@
 	function getPostValues(ids, onEach, force) {
 		if (!ids || !ids.length) return Promise.resolve({ values: [], cached: true });
 
-		var cache = jsonGet(localStorage, LS_POSTS);
+		var cache = jsonGet("localStorage", LS_POSTS);
 		if (!force && cache && cache.v && Date.now() - Number(cache.at || 0) < POST_TTL) {
 			var complete = true;
 			for (var i = 0; i < ids.length; i++) {
@@ -426,7 +417,7 @@
 			values.forEach(function (v, i) {
 				map[ids[i]] = v;
 			});
-			jsonSet(localStorage, LS_POSTS, { at: Date.now(), v: map });
+			jsonSet("localStorage", LS_POSTS, { at: Date.now(), v: map });
 			if (typeof onEach === "function") onEach(ids.length, ids.length);
 			return { cached: false, values: values };
 		});
@@ -475,7 +466,7 @@
 	});
 
 	// Swup 站内跳转后要重新记一次
-	document.addEventListener("swup:contentReplaced", function () {
+	document.addEventListener("swup:page:view", function () {
 		boot();
 	});
 

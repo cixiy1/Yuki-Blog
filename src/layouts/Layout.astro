@@ -215,14 +215,6 @@ const statsScriptBase = url("/assets/js/");
           defer
           src={`${statsScriptBase}site-stats.js`}
         />
-        {statsConfig.page?.enable && (
-          <script
-            is:inline
-            data-swup-ignore-script
-            defer
-            src={`${statsScriptBase}stats-page.js`}
-          />
-        )}
       </>
     )}
 

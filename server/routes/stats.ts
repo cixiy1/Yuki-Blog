@@ -32,7 +32,7 @@ function normalizePath(raw: string): string | null {
 	} catch {
 		return null;
 	}
-	if (!p.startsWith("/")) p = "/" + p;
+	if (!p.startsWith("/")) p = `/${p}`;
 	p = p.split("?")[0].split("#")[0];
 	if (p.length > 1 && p.endsWith("/")) p = p.slice(0, -1);
 	p = p.toLowerCase();
@@ -49,7 +49,7 @@ function isExcluded(path: string): boolean {
 /**
  * 记一次访问。
  *
- * 前端传 { path, postId, uv }：
+ * 前端传 { path, postId, uv, firstVisit }，firstVisit 对应累计访客。
  *   uv 为 true 表示前端判断「这个浏览器今天还没被计过访客」——去重的判定在
  *   浏览器的 localStorage 里，服务端看不到；这里只负责按它说的写。
  */
@@ -61,6 +61,7 @@ stats.post("/hit", async (c) => {
 		path?: string;
 		postId?: string;
 		uv?: boolean;
+		firstVisit?: boolean;
 	} | null;
 	if (!body) return c.json({ error: "bad_request" }, 400);
 
@@ -79,8 +80,10 @@ stats.post("/hit", async (c) => {
 			path,
 			postId,
 			uv: body.uv === true,
+			// 旧版页面只有 uv，更新前沿用原有口径。
+			firstVisit: (body.firstVisit ?? body.uv) === true,
 		});
-		return c.json({ ok: true, counted: result.counted }, 200, {
+		return c.json({ ok: true, ...result }, 200, {
 			"Cache-Control": "no-store",
 		});
 	} catch (error) {

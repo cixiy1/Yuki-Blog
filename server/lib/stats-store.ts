@@ -10,7 +10,7 @@
  * 口径（与原 abacus 版保持一致，历史数据可直接迁入）
  * ------------------------------------------------
  *   浏览量 site     同一客户端对同一路径 dedupeMinutes 内只记一次
- *   访客   visits   客户端永久去重（localStorage 记一个「已计过」标记）
+ *   访客   visits   客户端区分首次访问和当日首次访问，服务端做短时去重
  *   人次   hits     完全不去重，每次打开都 +1
  *
  * 行数控制
@@ -19,6 +19,7 @@
  * 不做「每次访问插一行」——那样 D1 行数会随访问量线性膨胀。
  */
 import type { Context } from "hono";
+import { statsConfig } from "@/config/statsConfig";
 import type { AppEnv } from "../types";
 
 /** 计数器名，与迁移 0016 的注释一一对应 */
@@ -27,14 +28,12 @@ const VISITS = "visits";
 const HITS = "hits";
 const POST_PREFIX = "p_";
 
-/** 去重窗口（分钟）。与原 statsConfig.dedupeMinutes 默认值保持一致 */
-const DEDUPE_MINUTES = 30;
-
 /** 访客去重的服务端兜底窗口（分钟） */
 const UV_WINDOW_MINUTES = 5;
 
-/** stats_seen 表只保留最近这么久，超出的在写入时顺手清掉 */
-const SEEN_TTL_SECONDS = 2 * 60 * 60;
+const MINUTE = 60_000;
+const DAY = 86_400_000;
+const UTC8 = 8 * 60 * MINUTE;
 
 export type StatsToday = {
 	date: string;
@@ -67,96 +66,58 @@ export type StatsPostValue = {
 /**
  * 服务器时区。Cloudflare Workers 跑在 UTC，直接 `new Date()` 取日期会在
  * 北京时间 08:00 之前算成前一天，「今日浏览」就少一截。
- * 站主在东八区，这里固定按 UTC+8 算，和前端 `todayStr()` 的本地日期一致。
+ * 站主在东八区，这里固定按 UTC+8 算，和前端 `todayStr()` 一致。
  */
-function dayString(offsetDays = 0): string {
-	const ms = Date.now() + 8 * 3600 * 1000 + offsetDays * 86400 * 1000;
-	const d = new Date(ms);
-	const y = d.getUTCFullYear();
-	const m = d.getUTCMonth() + 1;
-	const day = d.getUTCDate();
-	return `${y}-${m < 10 ? "0" + m : m}-${day < 10 ? "0" + day : day}`;
+function dayString(now: number, offsetDays = 0): string {
+	return new Date(now + UTC8 + offsetDays * DAY).toISOString().slice(0, 10);
 }
 
-/** 周一为一周起点，与前端 getWeekTotals() 一致 */
-function weekDates(): string[] {
-	const ms = Date.now() + 8 * 3600 * 1000;
-	const dow = (new Date(ms).getUTCDay() + 6) % 7; // 0 = 周一
-	const out: string[] = [];
-	for (let i = 0; i <= dow; i++) out.push(dayString(i - dow));
-	return out;
+function weekDates(now: number): string[] {
+	const dow = (new Date(now + UTC8).getUTCDay() + 6) % 7;
+	return Array.from({ length: dow + 1 }, (_, i) => dayString(now, i - dow));
 }
 
-/**
- * 同一个计数器名在「累计行」与「当日行」同时 +N。
- * 用 ON CONFLICT 做自增，避免读-改-写之间的竞态（两个请求同时读 10 都写 11）。
- */
-function bumpStatement(db: D1Database, name: string, day: string, delta = 1) {
-	return db
-		.prepare(
-			`INSERT INTO stats_counter (name, day, value, updated_at)
-			 VALUES (?1, ?2, ?3, datetime('now'))
-			 ON CONFLICT(name, day) DO UPDATE SET
-			   value = value + ?3,
-			   updated_at = datetime('now')`,
-		)
-		.bind(name, day, delta);
-}
-
-/**
- * 去重判定：只有「该客户端在窗口内没访问过这个路径」才允许计数。
- *
- * 用一条 SQL 完成，避免先查后写：
- *   INSERT ... ON CONFLICT DO UPDATE ... WHERE last_at < 截止时间
- * 冲突且不满足 WHERE 时不更新，此时 meta.changes === 0 ⇒ 判定为重复访问。
- */
-async function claimVisit(
+// 同一批次先按旧标记判定是否计数，最后再写标记。中途失败时一起回滚，允许重试。
+function markSeen(
 	db: D1Database,
 	client: string,
-	path: string,
-): Promise<boolean> {
-	const cutoff = Date.now() - DEDUPE_MINUTES * 60 * 1000;
-	const res = await db
+	key: string,
+	now: number,
+	cutoff: number,
+) {
+	return db
 		.prepare(
-			`INSERT INTO stats_seen (client, path, last_at)
-			 VALUES (?1, ?2, ?3)
-			 ON CONFLICT(client, path) DO UPDATE SET last_at = ?3
-			 WHERE stats_seen.last_at < ?4`,
+			`INSERT INTO stats_seen (client, path, last_at) VALUES (?1, ?2, ?3)
+		 ON CONFLICT(client, path) DO UPDATE SET last_at = ?3
+		 WHERE stats_seen.last_at <= ?4`,
 		)
-		.bind(client, path, Date.now(), cutoff)
-		.run();
-	return (res.meta?.changes ?? 0) > 0;
+		.bind(client, key, now, cutoff);
 }
 
-/**
- * 访客去重的服务端兜底：同一客户端 5 分钟内只认一次访客 +1。
- *
- * 前端已经按 localStorage 做了「累计一次 / 当天一次」，但 curl、脚本、
- * 或者清过 storage 的浏览器都会绕过它。用一个独立路径名占位，
- * 与浏览量的去重互不影响。
- */
-async function claimUv(db: D1Database, client: string): Promise<boolean> {
-	const cutoff = Date.now() - UV_WINDOW_MINUTES * 60 * 1000;
-	const res = await db
-		.prepare(
-			`INSERT INTO stats_seen (client, path, last_at)
-			 VALUES (?1, '__uv', ?2)
-			 ON CONFLICT(client, path) DO UPDATE SET last_at = ?2
-			 WHERE stats_seen.last_at < ?3`,
-		)
-		.bind(client, Date.now(), cutoff)
-		.run();
-	return (res.meta?.changes ?? 0) > 0;
+function visitorStatements(
+	db: D1Database,
+	client: string,
+	day: string,
+	now: number,
+) {
+	// 日标记与累计标记独立，短时间内跨过午夜也要计入新的一天。
+	const key = day ? `__uv:${day}` : "__uv";
+	const cutoff = now - UV_WINDOW_MINUTES * MINUTE;
+	return [
+		db
+			.prepare(
+				`INSERT INTO stats_counter (name, day, value)
+			 SELECT ?1, ?2, 1 WHERE NOT EXISTS (
+			   SELECT 1 FROM stats_seen WHERE client = ?3 AND path = ?4 AND last_at > ?5
+			 )
+			 ON CONFLICT(name, day) DO UPDATE SET value = value + 1, updated_at = datetime('now')`,
+			)
+			.bind(VISITS, day, client, key, cutoff),
+		markSeen(db, client, key, now, cutoff),
+	];
 }
 
-/**
- * 记录一次访问。
- *
- * @param client   去重用的客户端标识（由路由层从请求头算出，见 clientKey()）
- * @param path     规范化的路径（小写、去尾斜杠）
- * @param postId   当前文章 id，没有就传 null
- * @param uv       本次是否要给「访客」+1（前端按 localStorage 判定后告知）
- */
+/** 访问人次每次都记，浏览量与文章阅读量共享同一个路径去重窗口。 */
 export async function recordVisit(
 	db: D1Database,
 	options: {
@@ -164,64 +125,61 @@ export async function recordVisit(
 		path: string;
 		postId: string | null;
 		uv: boolean;
+		firstVisit: boolean;
 	},
-): Promise<{ counted: boolean }> {
-	const { client, path, postId, uv } = options;
-	const today = dayString();
-
-	const stmts = [
-		// 人次：不做任何去重，只受路由层的 2 秒防抖保护
-		bumpStatement(db, HITS, ""),
-		bumpStatement(db, HITS, today),
+): Promise<{ counted: boolean; postViews?: number }> {
+	const { client, path, postId, uv, firstVisit } = options;
+	const now = Date.now();
+	const today = dayString(now);
+	const windowMs = Math.max(0, statsConfig.dedupeMinutes) * MINUTE;
+	const cutoff = now - windowMs;
+	const unseen = `NOT EXISTS (
+		SELECT 1 FROM stats_seen WHERE client = ?1 AND path = ?2 AND last_at > ?3
+	)`;
+	const statements = [
+		db
+			.prepare(
+				`INSERT INTO stats_counter (name, day, value)
+			 VALUES (?1, '', 1), (?1, ?2, 1)
+			 ON CONFLICT(name, day) DO UPDATE SET value = value + 1, updated_at = datetime('now')`,
+			)
+			.bind(HITS, today),
+		db
+			.prepare(
+				`INSERT INTO stats_counter (name, day, value)
+			 SELECT ?4, column1, 1 FROM (VALUES (''), (?5)) WHERE ${unseen}
+			 ON CONFLICT(name, day) DO UPDATE SET value = value + 1, updated_at = datetime('now')`,
+			)
+			.bind(client, path, cutoff, SITE, today),
 	];
-
-	const fresh = await claimVisit(db, client, path);
-	if (fresh) {
-		stmts.push(bumpStatement(db, SITE, ""), bumpStatement(db, SITE, today));
-		if (postId) {
-			stmts.push(
-				db
-					.prepare(
-						`INSERT INTO stats_post_view (post_id, value, updated_at)
-						 VALUES (?1, 1, datetime('now'))
-						 ON CONFLICT(post_id) DO UPDATE SET
-						   value = value + 1,
-						   updated_at = datetime('now')`,
-					)
-					.bind(postId),
-			);
-		}
+	if (postId) {
+		statements.push(
+			db
+				.prepare(
+					`INSERT INTO stats_post_view (post_id, value)
+			 SELECT ?4, 1 WHERE ${unseen}
+			 ON CONFLICT(post_id) DO UPDATE SET value = value + 1, updated_at = datetime('now')
+			 RETURNING value`,
+				)
+				.bind(client, path, cutoff, postId),
+		);
 	}
-	if (uv) {
-		// uv 由前端按 localStorage 判定，但服务端不能盲信：同一个客户端在很短时间里
-		// 连发几次（重复渲染、脚本调用）不该各算一个访客。这里再兜一层 5 分钟窗口。
-		const uvFresh = await claimUv(db, client);
-		if (uvFresh) {
-			stmts.push(
-				bumpStatement(db, VISITS, ""),
-				bumpStatement(db, VISITS, today),
-			);
-		}
-	}
-
-	// batch 是一个事务：要么全成要么全不成，不会出现「浏览量加了、当日没加」
-	await db.batch(stmts);
-
-	// 顺手清理过期去重记录，别让它无限长。
-	// 每次访问都清一次是白写 D1 —— 改成 5% 概率触发，200 次访问清一次足够。
-	// 失败也无所谓，下次再来。
+	if (windowMs > 0) statements.push(markSeen(db, client, path, now, cutoff));
+	if (firstVisit) statements.push(...visitorStatements(db, client, "", now));
+	if (uv) statements.push(...visitorStatements(db, client, today, now));
 	if (Math.random() < 0.05) {
-		try {
-			await db
+		const keepMs = Math.max(120 * MINUTE, windowMs);
+		statements.push(
+			db
 				.prepare("DELETE FROM stats_seen WHERE last_at < ?1")
-				.bind(Date.now() - SEEN_TTL_SECONDS * 1000)
-				.run();
-		} catch {
-			/* 清理失败不影响这次计数 */
-		}
+				.bind(now - keepMs),
+		);
 	}
 
-	return { counted: fresh };
+	const [, page, article] = await db.batch<{ value: number }>(statements);
+	const counted = (page.meta?.changes ?? 0) > 0;
+	const postViews = postId && counted ? article.results?.[0]?.value : undefined;
+	return { counted, postViews };
 }
 
 /** 一次拿齐整页需要的数字：总览 + 本周 + N 天序列 + 各篇阅读量 */
@@ -234,11 +192,12 @@ export async function readOverview(
 	series: StatsDaySeries;
 	posts: StatsPostValue[];
 }> {
-	const today = dayString();
-	const dates = weekDates();
+	const now = Date.now();
+	const today = dayString(now);
+	const dates = weekDates(now);
 	const trendDates: string[] = [];
 	for (let i = options.trendDays - 1; i >= 0; i--)
-		trendDates.push(dayString(-i));
+		trendDates.push(dayString(now, -i));
 
 	const allDays = Array.from(new Set([...dates, ...trendDates]));
 

@@ -3,6 +3,7 @@ import MainGridLayout from "@layouts/MainGridLayout.astro";
 import { Icon } from "astro-icon/components";
 import { statsConfig } from "@/config";
 import { getStatsPostList } from "@/utils/stats-utils";
+import { url } from "@/utils/url-utils";
 
 const pageCfg = statsConfig.page;
 const enabled = statsConfig.enable && pageCfg.enable;
@@ -30,6 +31,10 @@ const posts = enabled ? await getStatsPostList() : [];
               {/* 大屏由 banner 统一显示页面标题，这里只在窄屏补一个 */}
               <h1 class="sp-title lg:hidden">{pageCfg.title}</h1>
               <p class="sp-desc text-black/70 dark:text-white/60">{pageCfg.description}</p>
+              <p id="stats-status" class="sp-status text-black/70 dark:text-white/60" aria-live="polite">
+                正在读取数据…
+              </p>
+              <button id="stats-retry" type="button" class="btn-regular mt-3 rounded-lg px-4 py-2" hidden>重新读取</button>
             </div>
 
             {/* 概览 */}
@@ -51,7 +56,7 @@ const posts = enabled ? await getStatsPostList() : [];
                       <span class="sp-card-label text-neutral-500 dark:text-neutral-400">总访客数</span>
                     </div>
                     <div class="sp-card-value text-neutral-900 dark:text-neutral-100" data-stat="uv">—</div>
-                    <div class="sp-card-sub text-neutral-500 dark:text-neutral-400">浏览器永久去重</div>
+                    <div class="sp-card-sub text-neutral-500 dark:text-neutral-400">按浏览器首次访问估算</div>
                   </div>
                 </div>
               </section>
@@ -73,12 +78,12 @@ const posts = enabled ? await getStatsPostList() : [];
                       <span class="sp-card-label text-neutral-500 dark:text-neutral-400">访客数 · 去重</span>
                     </div>
                     <div class="sp-card-value text-neutral-900 dark:text-neutral-100" data-stat="uvToday">—</div>
-                    <div class="sp-card-sub text-neutral-500 dark:text-neutral-400">同一浏览器当日只算一次</div>
+                    <div class="sp-card-sub text-neutral-500 dark:text-neutral-400">按浏览器每日去重</div>
                   </div>
                   <div class="sp-card">
                     <div class="sp-card-top">
                       <span class="sp-card-icon text-(--primary)"><Icon is:inline name="material-symbols:footprint" /></span>
-                      <span class="sp-card-label text-neutral-500 dark:text-neutral-400">访客数 · 未去重</span>
+                      <span class="sp-card-label text-neutral-500 dark:text-neutral-400">访问人次</span>
                     </div>
                     <div class="sp-card-value text-neutral-900 dark:text-neutral-100" data-stat="hitsToday">—</div>
                     <div class="sp-card-sub text-neutral-500 dark:text-neutral-400">每次打开都算一次</div>
@@ -103,12 +108,12 @@ const posts = enabled ? await getStatsPostList() : [];
                       <span class="sp-card-label text-neutral-500 dark:text-neutral-400">访客数 · 去重</span>
                     </div>
                     <div class="sp-card-value text-neutral-900 dark:text-neutral-100" data-stat="uvWeek">—</div>
-                    <div class="sp-card-sub text-neutral-500 dark:text-neutral-400">每天各去重后相加</div>
+                    <div class="sp-card-sub text-neutral-500 dark:text-neutral-400">每日访客数之和</div>
                   </div>
                   <div class="sp-card">
                     <div class="sp-card-top">
                       <span class="sp-card-icon text-(--primary)"><Icon is:inline name="material-symbols:footprint" /></span>
-                      <span class="sp-card-label text-neutral-500 dark:text-neutral-400">访客数 · 未去重</span>
+                      <span class="sp-card-label text-neutral-500 dark:text-neutral-400">访问人次</span>
                     </div>
                     <div class="sp-card-value text-neutral-900 dark:text-neutral-100" data-stat="hitsWeek">—</div>
                     <div class="sp-card-sub text-neutral-500 dark:text-neutral-400">每次打开都算一次</div>
@@ -172,6 +177,8 @@ const posts = enabled ? await getStatsPostList() : [];
               </div>
               <button
                 id="stats-rank-toggle"
+                aria-controls="stats-rank"
+                aria-expanded="false"
                 class="btn-plain w-full mt-3"
                 type="button"
                 hidden
@@ -180,27 +187,19 @@ const posts = enabled ? await getStatsPostList() : [];
               </button>
             </section>
 
-            <p id="stats-status" class="sp-status text-black/70 dark:text-white/60" aria-live="polite">
-              正在读取数据…
+            <p class="sp-note text-black/70 dark:text-white/60">
+              <b>统计口径</b>　访问人次包含每次上报的页面打开和刷新。浏览量会在 {statsConfig.dedupeMinutes} 分钟内合并同一访客对同一页面的重复访问。
+              每日访客按北京时间统计，本周访客为周一至今每日访客数之和。周一和周三各来一次的读者，在本周计两次，在累计访客中通常只计一次。
             </p>
             <p class="sp-note text-black/70 dark:text-white/60">
-              <b>关于「去重」与「未去重」.</b>
-              「浏览量」＝页面被打开的次数（同一页面 {statsConfig.dedupeMinutes} 分钟内重复打开只计一次）；
-              「访客数 · 去重」＝按浏览器去重，其中<b>总计按「浏览器永久去重」</b>（同一浏览器一辈子只算一次），
-              而<b>今日、本周按「每天去重」</b>（同一浏览器同一天只算一次，隔天再来又会算一次），
-              本周的值＝周一至今各天的去重值<b>相加</b>。所以同一个人周一、周三各来一趟，
-              在总访客里是 1，在本周里是 2 —— <b>单周的「去重访客」可以大于「总访客数」</b>，这是两处口径不同，不是数据出错。
-              「访客数 · 未去重」＝访问人次，每次打开页面都记一次（含刷新），只用它与去重值对照。
-            </p>
-            <p class="sp-note text-black/70 dark:text-white/60">
-              统计由站内计数器在浏览器端完成，不使用 Cookie 追踪。加密文章不参与排行。
-              更细致的来源、设备与行为分析见站长的 Microsoft Clarity 后台。
+              访客数由浏览器本地记录和服务端短时去重估算。清除站点数据、更换浏览器或多人共用网络都可能影响结果。加密文章不参与排行。
             </p>
           </>
         )
       }
     </div>
   </div>
+  {enabled && <script is:inline defer src={url("/assets/js/stats-page.js")}></script>}
 </MainGridLayout>
 
 <style is:global>
@@ -588,7 +587,7 @@ const posts = enabled ? await getStatsPostList() : [];
 
   /* 状态与说明 */
   .sp-status {
-    margin: 1.5rem 0 0;
+    margin: .4rem 0 0;
     font-size: 0.75rem;
   }
 
@@ -598,9 +597,9 @@ const posts = enabled ? await getStatsPostList() : [];
   }
 
   .sp-note {
-    margin: 0.5rem 0 0;
-    font-size: 0.72rem;
-    line-height: 1.5;
+    margin: 0.75rem 0 0;
+    font-size: 0.85rem;
+    line-height: 1.7;
   }
 
   .sp-empty {
