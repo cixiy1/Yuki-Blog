@@ -25,14 +25,6 @@ await initMerman({
 });
 
 /**
- * 在构建时将 Mermaid 源码渲染为浅色和深色两套静态 SVG
- *
- * @param {string} mermaidCode - Mermaid 图表源码
- * @param {object} themeConfig - { lightTheme, darkTheme } 主题名
- * @param {number} diagramIndex - 当前文档中的图表序号
- * @returns {{ lightSvg: string, darkSvg: string }}
- */
-/**
  * 移除 SVG 内联 style 中的 max-width 限制，
  * 使图表能根据容器宽度自适应缩放
  */
@@ -40,6 +32,14 @@ function removeSvgMaxWidth(svg) {
 	return svg.replace(/(<svg[^>]*style="[^"]*?)max-width:\s*[^;]+;?/, "$1");
 }
 
+/**
+ * 在构建时将 Mermaid 源码渲染为浅色和深色两套静态 SVG
+ *
+ * @param {string} mermaidCode - Mermaid 图表源码
+ * @param {object} themeConfig - { lightTheme, darkTheme } 主题名
+ * @param {number} diagramIndex - 当前文档中的图表序号
+ * @returns {{ lightSvg: string, darkSvg: string }}
+ */
 function buildMermaidSvgs(mermaidCode, themeConfig, diagramIndex) {
 	const lightSvg = renderSvg(mermaidCode, {
 		host_theme: { preset: themeConfig.lightTheme },
@@ -65,6 +65,27 @@ function buildMermaidSvgs(mermaidCode, themeConfig, diagramIndex) {
 	};
 }
 
+// 渲染器偶尔为节点与背景路径或两份主题 SVG 生成相同的 id。
+// 保留首个节点，后续只移除未被样式、连线或无障碍属性引用的重复 id。
+function parseMermaidSvg(svg, seenIds) {
+	const tree = fromHtml(svg, { fragment: true });
+	const labels = new Set();
+	for (const [, ids] of svg.matchAll(
+		/aria-(?:labelledby|describedby)="([^"]+)"/g,
+	)) {
+		for (const id of ids.split(/\s+/)) labels.add(id);
+	}
+	visit(tree, "element", ({ properties }) => {
+		const id = properties.id;
+		if (!id) return;
+		if (seenIds.has(id) && !labels.has(id) && !svg.includes(`#${id}`)) {
+			properties.id = undefined;
+		}
+		seenIds.add(id);
+	});
+	return tree.children;
+}
+
 /**
  * @param {object} [options] - 配置选项
  * @param {string} [options.lightTheme] - 亮色主题名
@@ -78,6 +99,7 @@ export function rehypeMermaid(options = {}) {
 
 	return (tree) => {
 		let diagramIndex = 0;
+		const seenIds = new Set();
 
 		visit(tree, "element", (node) => {
 			if (
@@ -132,8 +154,8 @@ export function rehypeMermaid(options = {}) {
 			// MDX 的 hast-util-to-estree 不支持 raw 节点（会抛 "Cannot handle unknown node `raw`"），
 			// 解析成元素后 MDX / Markdown 两条渲染管线都能正常输出。
 			node.properties = { class: `${DIAGRAM_CONTAINER} ${MERMAID_CONTAINER}` };
-			const lightChildren = fromHtml(lightSvg, { fragment: true }).children;
-			const darkChildren = fromHtml(darkSvg, { fragment: true }).children;
+			const lightChildren = parseMermaidSvg(lightSvg, seenIds);
+			const darkChildren = parseMermaidSvg(darkSvg, seenIds);
 			node.children = [
 				h("div", { class: `${DIAGRAM_WRAPPER} ${MERMAID_WRAPPER}` }, [
 					h("div", { class: MERMAID_SVG_LIGHT }, lightChildren),
