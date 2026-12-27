@@ -83,7 +83,7 @@ const statsId = getStatsId(removeFileExtension(entry.id));
  * 这个标记去掉，整页就不再被收录——只在 `main` 上写 `data-pagefind-ignore` 不够：
  * 标题印在 banner 里，不在 main 里面，光凭标题就能搜到这篇。
  */
-const indexable = entry.data.visibility === "public";
+const indexable = entry.data.visibility === "public" && !entry.data.password;
 
 const bannerPostMeta = {
 	title: entry.data.title,
@@ -229,7 +229,7 @@ const seriesData = await getSeriesPosts(entry);
   ogImageAlt={entry.data.title}
   headings={headings}
   encrypted={!!entry.data.password}
-  pagefindIgnore={entry.data.visibility !== "public"}
+  pagefindIgnore={!indexable}
   bannerPostMeta={bannerPostMeta}
 >
   <!-- KaTeX 按需加载 - 仅在文章页面 -->
@@ -249,7 +249,7 @@ const seriesData = await getSeriesPosts(entry);
   ))}
   {/* 加密/密码保护文章：内容不可被爬取，标注 noindex, noarchive。
       受限文章同理——HTML 照常产出给 Worker 回给有权限的人，但不该被任何爬虫收录 */}
-  {(entry.data.password || entry.data.visibility !== "public") && (
+  {!indexable && (
     <meta slot="head" name="robots" content="noindex, noarchive" />
   )}
 

@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { setMaxListeners } from "node:events";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import cloudflare from "@astrojs/cloudflare";
 import { unified } from "@astrojs/markdown-remark";
 import mdx from "@astrojs/mdx";
@@ -16,6 +17,8 @@ import icon from "astro-icon";
 import { pluginLanguageLogo } from "ec-lang-logo"; /* Language Logo */
 import { pluginCollapsible } from "expressive-code-collapsible"; /* Collapsible */
 import { pluginLanguageBadge } from "expressive-code-language-badge"; /* Language Badge */
+import { slug as githubSlug } from "github-slugger";
+import matter from "gray-matter";
 import katex from "katex";
 import "katex/dist/contrib/mhchem.mjs"; // 加载 mhchem 扩展
 import rehypeAutolinkHeadings from "rehype-autolink-headings";
@@ -44,11 +47,7 @@ import { i18n } from "./src/i18n/translation";
 /**
  * sitemap 的 filter 是同步函数，拿不到 astro:content，只能直接扫一遍 frontmatter。
  *
- * 只做一件事：把 `visibility` 不是 public 的文章从 sitemap 里摘掉。带着它们的
- * URL 出去，等于公开承认这些文章存在——页面那头已经统一回 404 了，这里不能漏。
- *
- * 规则要跟 glob loader 保持一致：frontmatter 写了 `slug` 就用它当 id，
- * 否则用相对路径去掉扩展名。
+ * 跟文章页的 noindex 和 glob loader 的 slug 规则保持一致。
  */
 function collectProtectedPostSlugs() {
 	const postsDir = new URL("./src/content/posts/", import.meta.url);
@@ -64,19 +63,20 @@ function collectProtectedPostSlugs() {
 			}
 			if (!/\.mdx?$/.test(entry.name)) continue;
 
-			const text = readFileSync(full, "utf8");
-			const block = text.startsWith("---")
-				? text.slice(3, text.indexOf("---", 3))
-				: "";
-			const visibility = block.match(/^visibility:\s*["']?([a-z]+)/m)?.[1];
-			if (!visibility || visibility === "public") continue;
+			const { data } = matter(readFileSync(full, "utf8"));
+			if ((data.visibility ?? "public") === "public" && !data.password) continue;
 
-			const custom = block.match(/^slug:\s*["']?([^"'\n]+)/m)?.[1];
-			slugs.add((custom ?? `${prefix}${entry.name}`).replace(/\.mdx?$/, "").trim());
+			const fallback = `${prefix}${entry.name}`
+				.replace(/\.mdx?$/, "")
+				.split("/")
+				.map((part) => githubSlug(part))
+				.join("/")
+				.replace(/\/index$/, "");
+			slugs.add(data.slug || fallback);
 		}
 	};
 
-	walk(postsDir.pathname);
+	walk(fileURLToPath(postsDir));
 	return slugs;
 }
 
@@ -292,13 +292,13 @@ export default defineConfig({
 					"/reset-password",
 					"/verify",
 				];
-				if (authPaths.some((p) => pathname === `${p}/` || pathname === p)) {
+				if (authPaths.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
 					return false;
 				}
 				// 受限文章的页面照常构建，但不该出现在 sitemap 里
 				if (pathname.startsWith("/posts/")) {
 					const slug = pathname.slice("/posts/".length).replace(/\/$/, "");
-					if (protectedPostSlugs.has(slug)) return false;
+					if (protectedPostSlugs.has(decodeURIComponent(slug))) return false;
 				}
 				if (pathname === "/dynamic/" && !siteConfig.pages.dynamic) {
 					return false;
