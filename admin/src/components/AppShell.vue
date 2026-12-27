@@ -5,27 +5,28 @@
  * 不是后台模板里那种贴边到底的深色侧栏。
  * 底色不跟主题色相走，否则整页铺开就是一片绿。
  */
-import { computed, ref, watch } from "vue";
+import { computed, defineAsyncComponent, ref, watch } from "vue";
 import { canReview, isAdmin, logout, user } from "../lib/auth";
 import { isDark, toggleTheme } from "../lib/theme";
 import { editOrigin, go, type RouteName, route } from "../router";
-import AllPosts from "../views/AllPosts.vue";
-import AuditLog from "../views/AuditLog.vue";
-import CommentsAdmin from "../views/CommentsAdmin.vue";
-import MediaLibrary from "../views/MediaLibrary.vue";
-import MyComponents from "../views/MyComponents.vue";
 import MyPosts from "../views/MyPosts.vue";
-import OrgsAdmin from "../views/OrgsAdmin.vue";
 import Overview from "../views/OverviewPage.vue";
-import PageEdit from "../views/PageEdit.vue";
-import PagesAdmin from "../views/PagesAdmin.vue";
-import PostEdit from "../views/PostEdit.vue";
-import ReviewDetail from "../views/ReviewDetail.vue";
-import ReviewQueue from "../views/ReviewQueue.vue";
-import SeriesAdmin from "../views/SeriesAdmin.vue";
-import SiteSettings from "../views/SiteSettings.vue";
-import UsersAdmin from "../views/UsersAdmin.vue";
 import AppIcon from "./AppIcon.vue";
+
+const AllPosts = defineAsyncComponent(() => import("../views/AllPosts.vue"));
+const AuditLog = defineAsyncComponent(() => import("../views/AuditLog.vue"));
+const CommentsAdmin = defineAsyncComponent(() => import("../views/CommentsAdmin.vue"));
+const MediaLibrary = defineAsyncComponent(() => import("../views/MediaLibrary.vue"));
+const MyComponents = defineAsyncComponent(() => import("../views/MyComponents.vue"));
+const OrgsAdmin = defineAsyncComponent(() => import("../views/OrgsAdmin.vue"));
+const PageEdit = defineAsyncComponent(() => import("../views/PageEdit.vue"));
+const PagesAdmin = defineAsyncComponent(() => import("../views/PagesAdmin.vue"));
+const PostEdit = defineAsyncComponent(() => import("../views/PostEdit.vue"));
+const ReviewDetail = defineAsyncComponent(() => import("../views/ReviewDetail.vue"));
+const ReviewQueue = defineAsyncComponent(() => import("../views/ReviewQueue.vue"));
+const SeriesAdmin = defineAsyncComponent(() => import("../views/SeriesAdmin.vue"));
+const SiteSettings = defineAsyncComponent(() => import("../views/SiteSettings.vue"));
+const UsersAdmin = defineAsyncComponent(() => import("../views/UsersAdmin.vue"));
 
 const VIEWS: Record<RouteName, unknown> = {
 	overview: Overview,
