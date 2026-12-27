@@ -761,34 +761,39 @@ export function applyGradientEnabledToDocument(enabled: boolean): void {
 }
 
 // Sakura effect functions
-export function getDefaultSakuraEnabled(): boolean {
-	return sakuraConfig?.enable ?? false;
+export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+
+export function getSakuraPreference(): boolean | null {
+	if (typeof localStorage === "undefined") return null;
+	const stored = localStorage.getItem("sakuraEnabled");
+	return stored === null ? null : stored === "true";
 }
 
 export function getStoredSakuraEnabled(): boolean {
-	if (typeof localStorage === "undefined") {
-		return getDefaultSakuraEnabled();
-	}
-	const stored = localStorage.getItem("sakuraEnabled");
-	if (stored === null) {
-		return getDefaultSakuraEnabled();
-	}
-	return stored === "true";
+	const explicit = getSakuraPreference();
+	if (explicit !== null) return explicit;
+	if (
+		typeof window !== "undefined" &&
+		window.matchMedia(REDUCED_MOTION_QUERY).matches
+	)
+		return false;
+	return sakuraConfig?.enable ?? false;
 }
 
-export function setSakuraEnabled(enabled: boolean): void {
-	if (
-		typeof localStorage === "undefined" ||
-		typeof localStorage.setItem !== "function"
-	) {
-		return;
-	}
-	localStorage.setItem("sakuraEnabled", String(enabled));
+export function syncSakuraEnabled(): void {
+	const enabled = getStoredSakuraEnabled();
 	document.documentElement.setAttribute("data-sakura-enabled", String(enabled));
-	// 实时切换樱花特效
 	window.dispatchEvent(
 		new CustomEvent("sakuraToggle", { detail: { enabled } }),
 	);
+}
+
+// 恢复默认时清除显式选择，之后继续跟随系统的动态效果偏好。
+export function setSakuraEnabled(enabled: boolean | null): void {
+	if (typeof localStorage === "undefined") return;
+	if (enabled === null) localStorage.removeItem("sakuraEnabled");
+	else localStorage.setItem("sakuraEnabled", String(enabled));
+	syncSakuraEnabled();
 }
 
 // Banner title functions

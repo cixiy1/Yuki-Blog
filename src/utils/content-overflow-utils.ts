@@ -40,6 +40,7 @@ function initHorizontalOverflowContainers(): void {
 
 		const container = document.createElement("div");
 		container.className = "horizontal-scroll-container";
+		container.tabIndex = 0;
 		table.parentNode?.insertBefore(container, table);
 		container.appendChild(table);
 		table.dataset.horizontalScrollReady = "true";

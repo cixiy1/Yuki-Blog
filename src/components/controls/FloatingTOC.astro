@@ -246,7 +246,7 @@ const hideSidebarOnPostPage =
   // 侧栏目录是否占据屏幕空间：折叠、组件级 hidden、组件关闭都会让它量到 0，
   // 因此不必在客户端复刻几何或显隐规则
   function isSidebarTocVisible() {
-    const el = document.getElementById("sidebar-toc");
+    const el = document.querySelector('widget-layout[data-id="sidebar-toc"]');
     if (!el) return false;
     const rect = el.getBoundingClientRect();
     return rect.width > 0 && rect.height > 0;

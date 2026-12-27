@@ -20,6 +20,7 @@ html.is-page-transitioning .banner-home-text-overlay {
 
 /* Banner text styles */
 .banner-title {
+    text-wrap: balance;
     text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.7);
     animation: banner-fadeInUp 0.3s ease-out;
     font-weight: bold;

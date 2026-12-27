@@ -43,7 +43,7 @@ const className = Astro.props.class;
             <slot name="title-icon" />
         </div>
     )}
-    <div id={id} class:list={["collapse-wrapper overflow-hidden", {"px-4": contentPadding, "collapsed": isCollapsed, "pt-4": contentPadding && (!name || !showTitle)}]}>
+    <div class:list={["collapse-wrapper overflow-hidden", {"px-4": contentPadding, "collapsed": isCollapsed, "pt-4": contentPadding && (!name || !showTitle)}]}>
         <slot></slot>
     </div>
     {isCollapsed && <div class="expand-btn px-4 -mb-2">
@@ -66,6 +66,7 @@ const className = Astro.props.class;
                 data-show-more={i18n(I18nKey.more)}
                 data-show-less={i18n(I18nKey.collapse)}
                 data-expanded="false"
+                aria-expanded="false"
             >
                 <div class="text-(--primary) flex items-center justify-center gap-2 -translate-x-2">
                     <Icon name="material-symbols:more-horiz" class="toggle-icon-more text-[1.75rem]" aria-hidden="true"></Icon>
@@ -97,9 +98,8 @@ const className = Astro.props.class;
 
             this.dataset.expanded = 'false';
 
-            const id = this.dataset.id;
             const btn = this.querySelector('.expand-btn button') as HTMLButtonElement | null;
-            const wrapper = this.querySelector(`#${id}`)
+            const wrapper = this.querySelector(":scope > .collapse-wrapper");
 
             if (!btn || !wrapper)
                 return;
@@ -113,6 +113,7 @@ const className = Astro.props.class;
                     : btn.dataset.showMore || '';
 
                 btn.dataset.expanded = String(expanded);
+                btn.setAttribute('aria-expanded', String(expanded));
                 this.dataset.expanded = String(expanded);
                 btn.title = label;
                 btn.setAttribute('aria-label', label);

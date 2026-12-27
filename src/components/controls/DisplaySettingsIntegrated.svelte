@@ -18,9 +18,9 @@ import {
 	getDefaultOverlayBlur,
 	getDefaultOverlayCardOpacity,
 	getDefaultOverlayOpacity,
-	getDefaultSakuraEnabled,
 	getDefaultWavesEnabled,
 	getHue,
+	getSakuraPreference,
 	getStoredBannerCarouselEnabled,
 	getStoredBannerTitleEnabled,
 	getStoredCardBorderEnabled,
@@ -103,7 +103,7 @@ const defaultBannerTitleEnabled = getDefaultBannerTitleEnabled();
 let bannerCarouselEnabled = $state(true);
 const defaultBannerCarouselEnabled = getDefaultBannerCarouselEnabled();
 let sakuraEnabled = $state(true);
-const defaultSakuraEnabled = getDefaultSakuraEnabled();
+let followsMotionPreference = $state(true);
 let overlayOpacity = $state(getDefaultOverlayOpacity());
 const defaultOverlayOpacity = getDefaultOverlayOpacity();
 let overlayBlur = $state(getDefaultOverlayBlur());
@@ -547,8 +547,12 @@ onMount(() => {
 	// 从localStorage读取横幅轮播状态
 	bannerCarouselEnabled = getStoredBannerCarouselEnabled();
 
-	// 从localStorage读取樱花特效状态
-	sakuraEnabled = getStoredSakuraEnabled();
+	const syncSakuraControl = () => {
+		sakuraEnabled = getStoredSakuraEnabled();
+		followsMotionPreference = getSakuraPreference() === null;
+	};
+	syncSakuraControl();
+	window.addEventListener("sakuraToggle", syncSakuraControl);
 
 	// 从localStorage读取卡片样式状态
 	cardBorderEnabled = getStoredCardBorderEnabled();
@@ -573,6 +577,7 @@ onMount(() => {
 
 	return () => {
 		window.removeEventListener("resize", checkScreenSize);
+		window.removeEventListener("sakuraToggle", syncSakuraControl);
 	};
 });
 
@@ -1043,9 +1048,9 @@ $effect(() => {
 			<div class="section-title">
 				{i18n(I18nKey.effectsSettings)}
 				<button aria-label="Reset to Default" class="btn-regular rounded-md active:scale-90"
-						class:opacity-0={sakuraEnabled === defaultSakuraEnabled} class:pointer-events-none={sakuraEnabled === defaultSakuraEnabled}
-						disabled={sakuraEnabled === defaultSakuraEnabled} aria-hidden={sakuraEnabled === defaultSakuraEnabled ? "true" : undefined}
-						onclick={() => { sakuraEnabled = defaultSakuraEnabled; setSakuraEnabled(defaultSakuraEnabled); }}>
+						class:opacity-0={followsMotionPreference} class:pointer-events-none={followsMotionPreference}
+						disabled={followsMotionPreference} aria-hidden={followsMotionPreference ? "true" : undefined}
+						onclick={() => setSakuraEnabled(null)}>
 					<div class="text-(--btn-content)">
 						<Icon icon="fa7-solid:arrow-rotate-left" class="text-[0.75rem]"></Icon>
 					</div>
@@ -1054,6 +1059,7 @@ $effect(() => {
 			<button
 				class="w-full btn-regular rounded-md py-2 px-3 flex items-center gap-3 text-left active:scale-95 transition-all relative overflow-hidden"
 				class:bg-(--btn-regular-bg-hover)={sakuraEnabled}
+				aria-pressed={sakuraEnabled}
 				onclick={toggleSakuraEnabled}
 			>
 				<Icon icon="mdi:flower-poppy" class="text-[1.25rem] shrink-0"></Icon>

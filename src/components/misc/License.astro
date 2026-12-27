@@ -22,7 +22,8 @@ const { title, pubDate, author, sourceLink, licenseName, licenseUrl } =
 const className = Astro.props.class;
 const profileConf = profileConfig;
 const licenseConf = licenseConfig;
-const postUrl = sourceLink || decodeURIComponent(Astro.url.toString());
+const postUrl = sourceLink.trim() || decodeURIComponent(Astro.url.toString());
+const isLink = /^(?:https?:\/\/|\/|\.\.?\/)/i.test(postUrl);
 
 // 根据许可证名称匹配对应图标
 function getLicenseIcon(name: string): string {
@@ -54,9 +55,11 @@ const licenseIcon = licenseName
   <div class="transition font-bold text-black/75 dark:text-white/75">
     {title}
   </div>
-  <a href={postUrl} class="link text-(--primary) break-all">
-    {postUrl}
-  </a>
+  {isLink ? (
+    <a href={postUrl} class="link text-(--primary) break-all">{postUrl}</a>
+  ) : (
+    <span class="text-75 break-words">{postUrl}</span>
+  )}
   <div class="flex flex-col sm:flex-row gap-3 sm:gap-6 mt-2">
     <div>
       <div class="transition text-black/30 dark:text-white/30 text-sm">

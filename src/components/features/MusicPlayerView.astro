@@ -601,68 +601,36 @@ const viewConfigStr = JSON.stringify({
         });
 
         // ── Drawer logic (local state) ───────────────────────────
-        ui.btnLrc.addEventListener('click', function () {
-            var isOpen = ui.lrcDrawer.style.gridTemplateRows === '1fr';
-            if (isOpen) {
-                ui.lrcDrawer.style.gridTemplateRows = '0fr';
-                ui.lrcDrawer.classList.remove('opacity-100');
-                ui.lrcDrawer.classList.add('opacity-0');
-                ui.btnLrc.classList.remove('text-(--primary)');
-                ui.btnLrc.classList.add('text-neutral-400');
-                ui.iconLrcOn.classList.add('hidden');
-                ui.iconLrcOff.classList.remove('hidden');
-            } else {
-                // Close playlist if open
-                ui.playlistDrawer.style.gridTemplateRows = '0fr';
-                ui.playlistDrawer.classList.remove('opacity-100');
-                ui.playlistDrawer.classList.add('opacity-0');
-                ui.btnDrawer.classList.remove('text-(--primary)');
-                ui.btnDrawer.classList.add('text-neutral-400');
+        function setDrawer(drawer, button, open) {
+            drawer.inert = !open;
+            drawer.style.gridTemplateRows = open ? '1fr' : '0fr';
+            drawer.classList.toggle('opacity-100', open);
+            drawer.classList.toggle('opacity-0', !open);
+            button.classList.toggle('text-(--primary)', open);
+            button.classList.toggle('text-neutral-400', !open);
+            button.setAttribute('aria-expanded', String(open));
+        }
 
-                ui.lrcDrawer.style.gridTemplateRows = '1fr';
-                ui.lrcDrawer.classList.add('opacity-100');
-                ui.lrcDrawer.classList.remove('opacity-0');
-                ui.btnLrc.classList.add('text-(--primary)');
-                ui.btnLrc.classList.remove('text-neutral-400');
-                ui.iconLrcOn.classList.remove('hidden');
-                ui.iconLrcOff.classList.add('hidden');
+        function showDrawers(lyrics, playlist) {
+            setDrawer(ui.lrcDrawer, ui.btnLrc, lyrics);
+            setDrawer(ui.playlistDrawer, ui.btnDrawer, playlist);
+            ui.iconLrcOn.classList.toggle('hidden', !lyrics);
+            ui.iconLrcOff.classList.toggle('hidden', lyrics);
+            local.vs.drawerOpen = playlist;
+            if (playlist && local.vs.playlist.length > 0) {
+                requestAnimationFrame(function () {
+                    vsSetContainerHeight();
+                    vsCommitRange();
+                });
             }
+        }
+
+        ui.btnLrc.addEventListener('click', function () {
+            showDrawers(ui.lrcDrawer.inert, false);
         });
 
         ui.btnDrawer.addEventListener('click', function () {
-            var isOpen = ui.playlistDrawer.style.gridTemplateRows === '1fr';
-            if (isOpen) {
-                ui.playlistDrawer.style.gridTemplateRows = '0fr';
-                ui.playlistDrawer.classList.remove('opacity-100');
-                ui.playlistDrawer.classList.add('opacity-0');
-                ui.btnDrawer.classList.add('text-neutral-400');
-                ui.btnDrawer.classList.remove('text-(--primary)');
-                local.vs.drawerOpen = false;
-            } else {
-                // Close lyrics if open
-                ui.lrcDrawer.style.gridTemplateRows = '0fr';
-                ui.lrcDrawer.classList.remove('opacity-100');
-                ui.lrcDrawer.classList.add('opacity-0');
-                ui.btnLrc.classList.remove('text-(--primary)');
-                ui.btnLrc.classList.add('text-neutral-400');
-                ui.iconLrcOn.classList.add('hidden');
-                ui.iconLrcOff.classList.remove('hidden');
-
-                ui.playlistDrawer.style.gridTemplateRows = '1fr';
-                ui.playlistDrawer.classList.add('opacity-100');
-                ui.playlistDrawer.classList.remove('opacity-0');
-                ui.btnDrawer.classList.remove('text-neutral-400');
-                ui.btnDrawer.classList.add('text-(--primary)');
-                local.vs.drawerOpen = true;
-
-                // Render playlist after drawer transition settles
-                if (local.vs.playlist.length > 0) {
-                    requestAnimationFrame(function () {
-                        vsSetContainerHeight();
-                        vsCommitRange();
-                    });
-                }
-            }
+            showDrawers(false, ui.playlistDrawer.inert);
         });
 
         // ── Playlist virtual scroll listener ──────────────────────

@@ -23,7 +23,7 @@ const homeTextLinksEnable = homeText?.linksEnable !== false;
                         {homeText.title}
                     </div>
                 )}
-                {homeText.subtitle && (
+                {!!homeText.subtitle?.length && (
                     <div id="banner-subtitle" class="banner-subtitle text-white/90 leading-snug" style={{ fontSize: homeText.subtitleSize || "1.5rem" }} data-subtitles={JSON.stringify(homeText.subtitle)}>
                         {homeText.typewriter?.enable ? (
                             <TypewriterText
