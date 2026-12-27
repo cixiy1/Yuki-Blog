@@ -4,10 +4,11 @@ import { applyNamespace } from "./site-overrides";
 /** 默认值；管理端发布后由 site.json 的 `announcement` 分区覆盖 */
 const announcementConfigBase: AnnouncementConfig = {
 	// 公告标题，留空则走i18n默认标题
-	title: "",
+	title: "研究专题",
 
 	// 公告内容
-	content: "欢迎来到我的博客！这是一则示例公告。",
+	content:
+		"从 CTM 的持续计算到 Go2 的运动控制，按研究方向查找实验记录和技术分析。",
 
 	// 是否允许用户关闭公告
 	closable: true,
@@ -16,9 +17,9 @@ const announcementConfigBase: AnnouncementConfig = {
 		// 启用链接
 		enable: true,
 		// 链接文本
-		text: "了解更多",
+		text: "浏览专题",
 		// 链接 URL
-		url: "/about/",
+		url: "/research/",
 		// 内部链接
 		external: false,
 	},

@@ -1,0 +1,92 @@
+---
+import { Icon } from "astro-icon/components";
+import { pinnedLabels, researchTopics } from "@/config/researchConfig";
+import { getSortedPostsList } from "@/utils/content-utils";
+import { getPostUrlBySlug, url } from "@/utils/url-utils";
+
+const pinned = (await getSortedPostsList()).filter((post) => post.data.pinned);
+---
+
+<nav class="home-links card-base mb-4 text-90" aria-label="专题与置顶文章">
+  <div class="link-row">
+    <a class="label" href={url("/research/")}>
+      <Icon name="material-symbols:science-outline" aria-hidden="true" />专题
+    </a>
+    {researchTopics.map(({ slug, label }) => (
+      <a href={url(`/research/${slug}/`)}>{label}</a>
+    ))}
+  </div>
+  {pinned.length > 0 && (
+    <div class="link-row">
+      <span class="label"><Icon name="material-symbols:push-pin-outline" aria-hidden="true" />置顶</span>
+      {pinned.map(({ id, data }) => (
+        <a href={getPostUrlBySlug(id)} title={data.title}>{pinnedLabels[id] ?? data.title}</a>
+      ))}
+    </div>
+  )}
+</nav>
+
+<style>
+  .home-links {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0 .75rem;
+    padding: .4rem .9rem;
+    font-size: .91rem;
+  }
+
+  .link-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 .25rem;
+  }
+
+  a, .label {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.5rem;
+    padding: 0 .45rem;
+    border-radius: .6rem;
+    overflow-wrap: anywhere;
+  }
+
+  .label {
+    gap: .22rem;
+    padding-left: 0;
+    color: var(--btn-content);
+    font-weight: 650;
+  }
+
+  .label :global(svg) {
+    font-size: 1.2rem;
+  }
+
+  a:hover, a:focus-visible {
+    background: var(--btn-regular-bg);
+    color: var(--btn-content);
+  }
+
+  @media (max-width: 767px) {
+    .home-links {
+      padding: .2rem .65rem;
+    }
+
+    .link-row {
+      width: 100%;
+      justify-content: space-between;
+      font-size: clamp(.85rem, 3.7vw, .98rem);
+    }
+
+    .link-row + .link-row {
+      border-top: 1px solid var(--line-divider);
+    }
+
+    a, .label {
+      padding-inline: .28rem;
+      min-height: 2.8rem;
+    }
+  }
+</style>

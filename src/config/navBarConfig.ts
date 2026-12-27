@@ -25,6 +25,7 @@ const getDynamicNavBarConfig = (): NavBarConfig => {
 		children: [
 			// 归档
 			LinkPresets.Archive,
+			LinkPresets.Research,
 
 			// 分类
 			LinkPresets.Categories,
@@ -144,6 +145,11 @@ export const LinkPresets: Record<string, NavBarLink> = {
 		name: "归档",
 		url: "/archive/",
 		icon: "material-symbols:archive",
+	},
+	Research: {
+		name: "研究专题",
+		url: "/research/",
+		icon: "material-symbols:science-outline",
 	},
 	Categories: {
 		name: "分类",

@@ -13,6 +13,7 @@ import {
 	getPostsForPaths,
 	getRelatedPosts,
 	getSeriesPosts,
+	getSortedPosts,
 } from "@utils/content-utils";
 import {
 	getCategoryUrl,
@@ -57,21 +58,30 @@ const showPostActionCard = siteConfig.post.share || showSponsorButton;
 
 export async function getStaticPaths() {
 	// 含非 public 的文章：页面照样构建，能不能看由 Worker 按会话判定
-	const blogEntries = await getPostsForPaths();
+	const [blogEntries, timeline] = await Promise.all([
+		getPostsForPaths(),
+		getSortedPosts(),
+	]);
+	const indices = new Map(timeline.map((post, i) => [post.id, i]));
 	return blogEntries.map((entry) => {
 		// 将 id 转换为 slug（移除扩展名）以匹配路由参数
 		const slug = removeFileExtension(entry.id);
+		const i = indices.get(entry.id);
+		const next = i === undefined ? null : timeline[i - 1];
+		const prev = i === undefined ? null : timeline[i + 1];
 		return {
 			params: { slug },
-			props: { entry },
+			props: {
+				entry,
+				next: next && { id: next.id, title: next.data.title },
+				prev: prev && { id: prev.id, title: prev.data.title },
+			},
 		};
 	});
 }
 
-const { entry } = Astro.props;
-const { Content, headings } = await render(entry);
-
-const { remarkPluginFrontmatter } = await render(entry);
+const { entry, next, prev } = Astro.props;
+const { Content, headings, remarkPluginFrontmatter } = await render(entry);
 
 // 站内阅读量的计数 id（由 slug 哈希而来，见 src/utils/stats-utils.ts）
 const statsId = getStatsId(removeFileExtension(entry.id));
@@ -734,7 +744,7 @@ const seriesData = await getSeriesPosts(entry);
         class="flex flex-col md:flex-row justify-between mb-4 gap-4 overflow-hidden w-full"
       >
     <a
-      href={entry.data.nextSlug ? getPostUrlBySlug(entry.data.nextSlug) : url("/")}
+      href={next ? getPostUrlBySlug(next.id) : url("/")}
       class="w-full font-bold overflow-hidden active:scale-95"
     >
       <div class="btn-card rounded-2xl w-full h-15 max-w-full px-4 flex items-center justify-start! gap-4">
@@ -743,18 +753,18 @@ const seriesData = await getSeriesPosts(entry);
           class="text-[2rem] text-(--primary)"
         />
         <div class="overflow-hidden transition text-ellipsis whitespace-nowrap max-w-[calc(100%-3rem)] text-black/75 dark:text-white/75">
-          {entry.data.nextTitle || i18n(I18nKey.home)}
+          {next?.title || i18n(I18nKey.home)}
         </div>
       </div>
     </a>
 
     <a
-      href={entry.data.prevSlug ? getPostUrlBySlug(entry.data.prevSlug) : url("/")}
+      href={prev ? getPostUrlBySlug(prev.id) : url("/")}
       class="w-full font-bold overflow-hidden active:scale-95"
     >
       <div class="btn-card rounded-2xl w-full h-15 max-w-full px-4 flex items-center justify-end! gap-4">
         <div class="overflow-hidden transition text-ellipsis whitespace-nowrap max-w-[calc(100%-3rem)] text-black/75 dark:text-white/75">
-          {entry.data.prevTitle || i18n(I18nKey.home)}
+          {prev?.title || i18n(I18nKey.home)}
         </div>
         <Icon
           name="material-symbols:chevron-right-rounded"

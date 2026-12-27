@@ -113,6 +113,7 @@ export const GET: APIRoute = async ({ site }) => {
 			desc ? `- [${label}](${link}): ${desc}` : `- [${label}](${link})`,
 		);
 	}
+	lines.push(`- [研究专题](${abs("/research/")})`);
 	lines.push("", "## Recent Posts");
 	for (const post of recentPosts) {
 		const link = abs(url(`/posts/${post.id}/`));

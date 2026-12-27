@@ -1,6 +1,7 @@
 ---
 import type { GetStaticPaths } from "astro";
 import Pagination from "@/components/common/Pagination.astro";
+import HomeLinks from "@/components/layout/HomeLinks.astro";
 import PostPage from "@/components/layout/PostPage.astro";
 import RestrictedPosts from "@/components/layout/RestrictedPosts.astro";
 import { siteConfig } from "@/config";
@@ -31,6 +32,7 @@ const heading =
 <MainGridLayout heading={heading}>
   {/* 受限文章在构建期不进列表，只有第一页补一条给登录者的入口 */}
   {page.currentPage === 1 && <RestrictedPosts />}
+  {page.currentPage === 1 && <HomeLinks />}
   <PostPage page={page} />
   {
     page.total > page.size && (

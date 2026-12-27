@@ -21,63 +21,35 @@ function isListable(data: { draft?: boolean; visibility?: string }): boolean {
 	return (data.visibility ?? "public") === "public";
 }
 
-// // Retrieve posts and sort them by publication date
-async function getRawSortedPosts() {
-	const allBlogPosts = await getCollection("posts", ({ data }) =>
-		isListable(data),
+type BlogPost = CollectionEntry<"posts">;
+
+// 置顶只决定首页快捷入口。订阅、归档、文章上下篇都按同一条时间线排列。
+function newestFirst(a: BlogPost, b: BlogPost): number {
+	return (
+		b.data.published.getTime() - a.data.published.getTime() ||
+		a.id.localeCompare(b.id)
 	);
-
-	const sorted = allBlogPosts.sort((a, b) => {
-		// 首先按置顶状态排序，置顶文章在前
-		if (a.data.pinned && !b.data.pinned) return -1;
-		if (!a.data.pinned && b.data.pinned) return 1;
-
-		// 如果置顶状态相同，则按发布日期排序
-		const dateA = new Date(a.data.published);
-		const dateB = new Date(b.data.published);
-		return dateA > dateB ? -1 : 1;
-	});
-	return sorted;
 }
 
-/**
- * 文章页 getStaticPaths 用：包含非 public 的文章，只排除草稿。
- *
- * 为什么受限文章还要构建出来：Worker 拿到登录态后要能把真实页面回给有权限的人，
- * 不能现场渲染。`prevSlug/nextSlug` 不在这里设置——相邻文章只按公开列表算，
- * 否则受限文章的标题会顺着「上一篇」泄露出去。
- */
-export async function getPostsForPaths(): Promise<CollectionEntry<"posts">[]> {
-	const all = await getCollection("posts", ({ data }) => {
-		return import.meta.env.PROD ? data.draft !== true : true;
-	});
-	return all.sort((a, b) => {
-		if (a.data.pinned && !b.data.pinned) return -1;
-		if (!a.data.pinned && b.data.pinned) return 1;
-		return new Date(a.data.published) > new Date(b.data.published) ? -1 : 1;
-	});
+export async function getSortedPosts(): Promise<BlogPost[]> {
+	const posts = await getCollection("posts", ({ data }) => isListable(data));
+	return posts.sort(newestFirst);
 }
 
-export async function getSortedPosts(): Promise<CollectionEntry<"posts">[]> {
-	const sorted = await getRawSortedPosts();
-
-	for (let i = 1; i < sorted.length; i++) {
-		sorted[i].data.nextSlug = sorted[i - 1].id;
-		sorted[i].data.nextTitle = sorted[i - 1].data.title;
-	}
-	for (let i = 0; i < sorted.length - 1; i++) {
-		sorted[i].data.prevSlug = sorted[i + 1].id;
-		sorted[i].data.prevTitle = sorted[i + 1].data.title;
-	}
-
-	return sorted;
+/** 受限文章仍需生成 HTML，但不参与公开文章的前后篇导航。 */
+export async function getPostsForPaths(): Promise<BlogPost[]> {
+	const all = await getCollection("posts", ({ data }) =>
+		import.meta.env.PROD ? !data.draft : true,
+	);
+	return all.sort(newestFirst);
 }
+
 export type PostForList = {
 	id: string;
 	data: CollectionEntry<"posts">["data"];
 };
 export async function getSortedPostsList(): Promise<PostForList[]> {
-	const sortedFullPosts = await getRawSortedPosts();
+	const sortedFullPosts = await getSortedPosts();
 
 	// delete post.body
 	const sortedPostsList = sortedFullPosts.map((post) => ({

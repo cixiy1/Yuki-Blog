@@ -1,0 +1,119 @@
+---
+import type { GetStaticPaths } from "astro";
+import { Icon } from "astro-icon/components";
+import { researchTopics } from "@/config/researchConfig";
+import MainGridLayout from "@/layouts/MainGridLayout.astro";
+import { getSortedPostsList } from "@/utils/content-utils";
+import { formatDateToYYYYMMDD } from "@/utils/date-utils";
+import { getPostUrlBySlug, url } from "@/utils/url-utils";
+
+export const getStaticPaths = (async () => {
+	const posts = (await getSortedPostsList())
+		.filter(
+			({ data }) =>
+				!data.password && !data.draft && data.visibility === "public",
+		)
+		.map((post) => ({
+			...post,
+			group: researchTopics.find(({ tags }) =>
+				tags.some((tag) => post.data.tags.includes(tag)),
+			),
+		}))
+		.filter((post) => post.group);
+	return [undefined, ...researchTopics].map((topic) => ({
+		params: { topic: topic?.slug },
+		props: {
+			topic,
+			posts: topic ? posts.filter((post) => post.group === topic) : posts,
+		},
+	}));
+}) satisfies GetStaticPaths;
+
+const { topic, posts } = Astro.props;
+const title = topic?.title ?? "研究专题";
+const description =
+	topic?.description ??
+	"按研究方向阅读 CTM、四足机器人控制与具身智能的实验记录和技术分析。";
+---
+
+<MainGridLayout title={title} description={description}>
+  <section class="card-base mb-4 px-5 py-5 md:px-8 md:py-7">
+    <nav aria-label="研究专题" class="topics text-90">
+      <a aria-current={!topic ? "page" : undefined} href={url("/research/")}>全部</a>
+      {researchTopics.map(({ slug, label }) => (
+        <a aria-current={topic?.slug === slug ? "page" : undefined} href={url(`/research/${slug}/`)}>{label}</a>
+      ))}
+    </nav>
+    <h2 class="text-2xl font-bold mt-5 mb-2 text-90">{title}</h2>
+    <p class="text-75 leading-relaxed">{description}</p>
+  </section>
+  <section class="card-base px-5 md:px-8 mb-4" aria-label="专题文章">
+    {posts.map(({ id, data, group }) => (
+      <a class="entry" href={getPostUrlBySlug(id)}>
+        <div class="flex gap-3 items-center text-sm text-(--content-meta)">
+          <time datetime={data.published.toISOString()}>{formatDateToYYYYMMDD(data.published)}</time>
+          {!topic && <span class="text-(--btn-content)">{group?.label}</span>}
+        </div>
+        <h3 class="font-bold text-xl my-2 text-90">{data.title}</h3>
+        {data.description && <p class="text-75 leading-relaxed">{data.description}</p>}
+        <Icon name="material-symbols:arrow-forward-rounded" class="arrow" aria-hidden="true" />
+      </a>
+    ))}
+    {posts.length === 0 && <p class="py-6 text-75">此专题暂时没有公开文章。</p>}
+  </section>
+</MainGridLayout>
+
+<style>
+  .topics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .38rem;
+  }
+
+  .topics a {
+    padding: .55rem .72rem;
+    border-radius: .7rem;
+    font-size: .94rem;
+    font-weight: 600;
+  }
+
+  .topics [aria-current], .topics a:hover, .topics a:focus-visible {
+    color: var(--btn-content);
+    background: var(--btn-regular-bg);
+  }
+
+  .entry {
+    display: block;
+    position: relative;
+    padding: 1.5rem 2.1rem 1.5rem 0;
+    overflow-wrap: anywhere;
+  }
+
+  .entry + .entry {
+    border-top: 1px solid var(--line-divider);
+  }
+
+  .entry:hover h3, .entry:focus-visible h3 {
+    color: var(--btn-content);
+  }
+
+  .entry :global(.arrow) {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    font-size: 1.4rem;
+    color: var(--btn-content);
+    transform: translateY(-50%);
+  }
+
+  @media (max-width: 480px) {
+    .topics a {
+      padding: .64rem .55rem;
+      font-size: .95rem;
+    }
+
+    .entry {
+      padding-right: 1.55rem;
+    }
+  }
+</style>
