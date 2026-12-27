@@ -20,7 +20,7 @@ const {
 	showRelatedPosts = siteConfig.post.relatedPosts,
 	showRandomPosts = siteConfig.post.randomPosts,
 } = Astro.props;
-const apiUrl = url("/api/allPostMeta.json");
+const postUrlPrefix = url("/posts/");
 const relatedIds = JSON.stringify(relatedPosts.map((p) => p.id));
 const noRelatedPostsText = i18n(I18nKey.noRelatedPosts);
 const noRandomPostsText = i18n(I18nKey.noRandomPosts);
@@ -104,7 +104,7 @@ const noRandomPostsText = i18n(I18nKey.noRandomPosts);
     <div
       id="random-posts-list"
       class="flex-1 flex items-center justify-center"
-      data-api-url={apiUrl}
+      data-post-url-prefix={postUrlPrefix}
       data-current-id={currentPostId}
       data-related-ids={relatedIds}
     >
@@ -123,7 +123,7 @@ function renderRandomPosts() {
   var container = document.getElementById('random-posts-list');
   if (!container) return;
 
-  var apiUrl = container.dataset.apiUrl;
+  var prefix = container.dataset.postUrlPrefix;
   var currentId = container.dataset.currentId;
   var relatedIds = JSON.parse(container.dataset.relatedIds || '[]');
   var excludeSet = {};
@@ -160,10 +160,9 @@ function renderRandomPosts() {
     container.className = 'flex-1';
 
     var fragment = document.createDocumentFragment();
-    var base = apiUrl.replace(/\/api\/allPostMeta\.json$/, '');
 
     picked.forEach(function(post, idx) {
-      var href = base + '/posts/' + post.id + '/';
+      var href = prefix + post.id + '/';
 
       var a = document.createElement('a');
       a.href = href;
@@ -218,24 +217,16 @@ function renderRandomPosts() {
     container.appendChild(fragment);
   }
 
-  // 使用缓存避免 swup 导航时重复请求
-  if (window.__allPostMetaCache) {
-    render(window.__allPostMetaCache);
-  } else {
-    fetch(apiUrl)
-      .then(function(r) { return r.json(); })
-      .then(function(data) {
-        window.__allPostMetaCache = data;
-        render(data);
-      });
-  }
+  window.__loadPostMeta()
+    .then(function (data) {
+      if (container.isConnected) render(data);
+    })
+    .catch(function () {
+      if (container.isConnected) render([]);
+    });
 }
 
+// Swup 在换入新的推荐区后重新执行本脚本，无需额外注册全局监听。
 renderRandomPosts();
-// 防止 Swup 切页重跑脚本时重复注册监听器（renderRandomPosts 每次切页仍需立即执行以渲染新页面）
-if (!window.__recommendedPostInit) {
-  window.__recommendedPostInit = true;
-  document.addEventListener('swup:contentReplaced', renderRandomPosts);
-}
 </script>
 )}
