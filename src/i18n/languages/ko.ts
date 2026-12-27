@@ -8,6 +8,7 @@ export const ko: Translation = {
 	[Key.search]: "검색",
 	[Key.searchNoResults]: "검색 결과가 없습니다.",
 	[Key.searchTypeSomething]: "검색어를 입력하세요...",
+	[Key.searchRetry]: "검색할 수 없습니다. 다시 시도",
 	[Key.searchLoading]: "검색 중...",
 	[Key.searchSummary]: "요약",
 	[Key.searchContent]: "내용",

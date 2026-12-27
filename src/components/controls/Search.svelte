@@ -4,182 +4,80 @@ import { i18n } from "@i18n/translation";
 import { navigateToPage } from "@utils/navigation-utils";
 import { onMount } from "svelte";
 import Icon from "@/components/common/Icon.svelte";
-import type { SearchResult } from "@/global";
 import { FLOATING_PANEL_CLOSE_EVENT } from "@/utils/floating-panel-utils";
-import { url as formatUrl, getSearchUrl } from "@/utils/url-utils";
+import { findPosts, prepareSearch } from "@/utils/pagefind";
+import { createSearchController, emptySearch } from "@/utils/search-controller";
+import { getSearchUrl } from "@/utils/url-utils";
 
-// --- State ---
-let keywordDesktop = "";
-let keywordMobile = "";
-let result: SearchResult[] = [];
-let isSearching = false;
-let initialized = false;
-let debounceTimer: NodeJS.Timeout;
-let searchRequestId = 0;
-
-// --- Mocks for Dev Mode ---
-const fakeResult: SearchResult[] = [
-	{
-		url: formatUrl("/"),
-		meta: { title: "This Is a Fake Search Result" },
-		excerpt:
-			"Because Pagefind cannot work in the <mark>dev</mark> environment.",
+let keyword = "";
+let state = emptySearch;
+const previewCount = 5;
+const search = createSearchController(
+	(term) => findPosts(term, previewCount),
+	(next) => {
+		state = next;
 	},
-	{
-		url: formatUrl("/"),
-		meta: { title: "If You Want to Test the Search" },
-		excerpt: "Try running <mark>npm build && npm preview</mark> instead.",
-	},
-];
+);
 
-// --- UI Logic ---
-// pagefind.js 是按需加载的（见 Navbar.astro），搜索 UI 一被碰到就触发。
-// 幂等，重复调用只会拿到同一个 promise。
-const requestPagefind = (): void => {
-	window.__loadPagefind?.();
-};
+const panel = () => document.getElementById("search-panel");
 
-const togglePanel = () => {
-	requestPagefind();
-	document
-		.getElementById("search-panel")
-		?.classList.toggle("float-panel-closed");
-};
+function togglePanel() {
+	const closed = panel()?.classList.toggle("float-panel-closed");
+	if (closed) return;
+	// 面板组件会在 class 变化后取消 inert，随后把焦点移入移动端输入框。
+	queueMicrotask(() => panel()?.querySelector("input")?.focus());
+	prepareSearch();
+	search.submit(keyword, 0);
+}
 
-const handleDesktopFocus = (event: FocusEvent): void => {
-	requestPagefind();
-
+function handleDesktopFocus(event: FocusEvent) {
 	const input = event.currentTarget;
 	if (
 		input instanceof HTMLElement &&
 		input.hasAttribute("data-floating-panel-focus-return")
 	)
 		return;
+	prepareSearch();
+	if (keyword.trim()) {
+		panel()?.classList.remove("float-panel-closed");
+		search.submit(keyword, 0);
+	}
+}
 
-	search(keywordDesktop, true);
-};
+function handleInput(event: Event) {
+	const input = event.currentTarget as HTMLInputElement;
+	if (input.id === "search-input-desktop") {
+		panel()?.classList.toggle("float-panel-closed", !input.value.trim());
+	}
+	search.submit(input.value);
+}
 
-const setPanelVisibility = (show: boolean, isDesktop: boolean): void => {
-	const panel = document.getElementById("search-panel");
+function handleKeydown(event: KeyboardEvent) {
+	if (event.key !== "Enter" || event.isComposing || !keyword.trim()) return;
+	handleResultClick(event, getSearchUrl(keyword));
+}
+
+function handleResultClick(event: Event, url: string) {
 	if (
-		!panel ||
-		(isDesktop && !keywordDesktop) ||
-		(!isDesktop && !keywordMobile)
+		event instanceof MouseEvent &&
+		(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
 	)
 		return;
-	show
-		? panel.classList.remove("float-panel-closed")
-		: panel.classList.add("float-panel-closed");
-};
-
-const closeSearchPanel = (): void => {
-	document.getElementById("search-panel")?.classList.add("float-panel-closed");
-	keywordDesktop = "";
-	keywordMobile = "";
-	result = [];
-};
-
-const cancelPendingSearch = (): void => {
-	clearTimeout(debounceTimer);
-	searchRequestId += 1;
-	isSearching = false;
-};
-
-const handleResultClick = (event: Event, url: string): void => {
 	event.preventDefault();
-	closeSearchPanel();
+	panel()?.classList.add("float-panel-closed");
+	keyword = "";
+	search.submit("");
 	navigateToPage(url);
-};
+}
 
-// --- Core Search Logic ---
-const search = async (keyword: string, isDesktop: boolean): Promise<void> => {
-	if (!keyword) {
-		cancelPendingSearch();
-		setPanelVisibility(false, isDesktop);
-		result = [];
-		return;
-	}
-	if (!initialized) return;
-
-	clearTimeout(debounceTimer);
-	const requestId = ++searchRequestId;
-	isSearching = true;
-
-	debounceTimer = setTimeout(async () => {
-		try {
-			let searchResults: SearchResult[] = [];
-
-			if (import.meta.env.PROD && window.pagefind) {
-				const response = await window.pagefind.search(keyword);
-				searchResults = await Promise.all(
-					response.results.map((item) => item.data()),
-				);
-			} else if (import.meta.env.DEV) {
-				searchResults = fakeResult;
-			}
-
-			if (requestId !== searchRequestId) return;
-
-			result = searchResults;
-			setPanelVisibility(true, isDesktop);
-		} catch (error) {
-			if (requestId !== searchRequestId) return;
-
-			console.error("Search error:", error);
-			result = [];
-			setPanelVisibility(false, isDesktop);
-		} finally {
-			if (requestId === searchRequestId) {
-				isSearching = false;
-			}
-		}
-	}, 300); // 300ms debounce
-};
-
-// --- Initialization onMount ---
 onMount(() => {
-	const initializePagefind = () => {
-		initialized = true;
-		if (keywordDesktop) search(keywordDesktop, true);
-		if (keywordMobile) search(keywordMobile, false);
-	};
-
-	if (import.meta.env.DEV) {
-		console.log("Pagefind mock enabled in development mode.");
-		initializePagefind();
-	} else {
-		if (window.pagefind) {
-			// If script already loaded
-			initializePagefind();
-		} else {
-			// Listen for the event
-			document.addEventListener("pagefindready", initializePagefind, {
-				once: true,
-			});
-			document.addEventListener("pagefindloaderror", initializePagefind, {
-				once: true,
-			});
-		}
-	}
-
-	const panel = document.getElementById("search-panel");
-	panel?.addEventListener(FLOATING_PANEL_CLOSE_EVENT, cancelPendingSearch);
-
+	const element = panel();
+	element?.addEventListener(FLOATING_PANEL_CLOSE_EVENT, search.cancel);
 	return () => {
-		panel?.removeEventListener(FLOATING_PANEL_CLOSE_EVENT, cancelPendingSearch);
-		document.removeEventListener("pagefindready", initializePagefind);
-		document.removeEventListener("pagefindloaderror", initializePagefind);
-		cancelPendingSearch();
+		element?.removeEventListener(FLOATING_PANEL_CLOSE_EVENT, search.cancel);
+		search.cancel();
 	};
 });
-
-// --- Reactive Statements ---
-$: if (initialized && (keywordDesktop || keywordDesktop === "")) {
-	search(keywordDesktop, true);
-}
-$: if (initialized && (keywordMobile || keywordMobile === "")) {
-	search(keywordMobile, false);
-}
 </script>
 
 <!-- search bar for desktop view -->
@@ -189,16 +87,21 @@ $: if (initialized && (keywordMobile || keywordMobile === "")) {
 ">
     <Icon icon="material-symbols:search"
           class="absolute text-[1.25rem] pointer-events-none ml-3 transition my-auto text-black/30 dark:text-white/30"></Icon>
-    <input id="search-input-desktop" placeholder="{i18n(I18nKey.search)}" bind:value={keywordDesktop}
+    <input id="search-input-desktop"
+           placeholder={i18n(I18nKey.search)}
+           aria-label={i18n(I18nKey.search)}
+           bind:value={keyword}
+           on:input={handleInput}
+           on:keydown={handleKeydown}
            aria-controls="search-panel" data-floating-panel-no-expanded
            on:focus={handleDesktopFocus}
            class="transition-all pl-10 text-sm bg-transparent outline-0
-         h-full w-40 active:w-60 focus:w-60 text-black/50 dark:text-white/50"
+         h-full w-40 active:w-60 focus:w-60 text-75"
     >
 </div>
 
 <!-- toggle btn for phone/tablet view -->
-<button on:click={togglePanel} aria-label="Search Panel" aria-controls="search-panel" aria-expanded="false" id="search-switch"
+<button on:click={togglePanel} aria-label={i18n(I18nKey.search)} aria-controls="search-panel" aria-expanded="false" id="search-switch"
 		class="btn-plain scale-animation lg:hidden! rounded-lg w-11 h-11 active:scale-90">
     <Icon icon="material-symbols:search" class="text-[1.25rem]"></Icon>
 </button>
@@ -215,20 +118,29 @@ top-20 left-4 md:left-[unset] right-4 shadow-2xl rounded-2xl p-2"
   ">
         <Icon icon="material-symbols:search"
               class="absolute text-[1.25rem] pointer-events-none ml-3 transition my-auto text-black/30 dark:text-white/30"></Icon>
-        <input placeholder={i18n(I18nKey.search)} bind:value={keywordMobile}
-               on:focus={requestPagefind}
+        <input placeholder={i18n(I18nKey.search)}
+               aria-label={i18n(I18nKey.search)}
+               bind:value={keyword}
+               on:input={handleInput}
+               on:keydown={handleKeydown}
+               enterkeyhint="search"
+               on:focus={prepareSearch}
                class="pl-10 absolute inset-0 text-sm bg-transparent outline-0
-               focus:w-60 text-black/50 dark:text-white/50"
+               focus:w-60 text-75"
         >
     </div>
 
     <!-- search results -->
-    {#if isSearching}
+    {#if state.status === "loading"}
         <div class="transition first-of-type:mt-2 lg:first-of-type:mt-0 block rounded-xl text-lg px-3 py-2 text-50">
             {i18n(I18nKey.searchLoading)}
         </div>
-    {:else if result.length > 0}
-        {#each result.slice(0, 5) as item}
+    {:else if state.status === "error"}
+        <button type="button" class="w-full rounded-xl px-3 py-3 text-(--btn-content)" on:click={() => search.submit(keyword, 0)}>
+            {i18n(I18nKey.searchRetry)}
+        </button>
+    {:else if state.results.length > 0}
+        {#each state.results as item}
             <a href={item.url}
                on:click={(e) => handleResultClick(e, item.url)}
                class="transition first-of-type:mt-2 lg:first-of-type:mt-0 group block
@@ -258,21 +170,21 @@ top-20 left-4 md:left-[unset] right-4 shadow-2xl rounded-2xl p-2"
                 {/if}
             </a>
         {/each}
-        {#if result.length > 5}
-            <a href={getSearchUrl(keywordDesktop || keywordMobile)}
-               on:click={(e) => handleResultClick(e, getSearchUrl(keywordDesktop || keywordMobile))}
+        {#if state.total > previewCount}
+            <a href={getSearchUrl(keyword)}
+               on:click={(e) => handleResultClick(e, getSearchUrl(keyword))}
                class="transition first-of-type:mt-2 lg:first-of-type:mt-0 group block rounded-xl text-lg px-3 py-2 hover:bg-(--btn-plain-bg-hover) active:bg-(--btn-plain-bg-active) text-(--primary) font-bold text-center">
                 <span class="inline-flex items-center">
-                    {i18n(I18nKey.searchViewMore).replace('{count}', (result.length - 5).toString())}
+                    {i18n(I18nKey.searchViewMore).replace('{count}', (state.total - previewCount).toString())}
                     <Icon icon="fa7-solid:arrow-right" class="transition text-[0.75rem] ml-1"></Icon>
                 </span>
             </a>
         {/if}
-    {:else if result.length === 0}
+    {:else if keyword.trim()}
         <div class="transition first-of-type:mt-2 lg:first-of-type:mt-0 block rounded-xl text-lg px-3 py-2 text-50">
             {i18n(I18nKey.searchNoResults)}
         </div>
-    {:else if keywordDesktop || keywordMobile}
+    {:else}
         <div class="transition first-of-type:mt-2 lg:first-of-type:mt-0 block rounded-xl text-lg px-3 py-2 text-50">
             {i18n(I18nKey.searchTypeSomething)}
         </div>

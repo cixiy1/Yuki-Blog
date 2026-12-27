@@ -8,6 +8,7 @@ export const zh_CN: Translation = {
 	[Key.search]: "搜索",
 	[Key.searchNoResults]: "找不到相关结果。",
 	[Key.searchTypeSomething]: "请输入搜索关键词。",
+	[Key.searchRetry]: "搜索暂时不可用，点击重试",
 	[Key.searchLoading]: "正在搜索...",
 	[Key.searchSummary]: "摘要",
 	[Key.searchContent]: "内容",

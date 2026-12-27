@@ -8,6 +8,7 @@ export const en: Translation = {
 	[Key.search]: "Search",
 	[Key.searchNoResults]: "No results found.",
 	[Key.searchTypeSomething]: "Type something to search...",
+	[Key.searchRetry]: "Search unavailable. Try again",
 	[Key.searchLoading]: "Searching...",
 	[Key.searchSummary]: "Summary",
 	[Key.searchContent]: "Content",

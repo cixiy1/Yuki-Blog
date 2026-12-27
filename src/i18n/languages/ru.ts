@@ -8,6 +8,7 @@ export const ru: Translation = {
 	[Key.search]: "Поиск",
 	[Key.searchNoResults]: "Результаты не найдены.",
 	[Key.searchTypeSomething]: "Введите ключевое слово для поиска...",
+	[Key.searchRetry]: "Поиск недоступен. Повторить",
 	[Key.searchLoading]: "Поиск...",
 	[Key.searchSummary]: "Резюме",
 	[Key.searchContent]: "Содержание",

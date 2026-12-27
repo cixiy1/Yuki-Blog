@@ -8,6 +8,7 @@ export const zh_TW: Translation = {
 	[Key.search]: "搜尋",
 	[Key.searchNoResults]: "找不到相關結果。",
 	[Key.searchTypeSomething]: "請輸入搜尋關鍵字。",
+	[Key.searchRetry]: "搜尋暫時無法使用，點此重試",
 	[Key.searchLoading]: "搜尋中...",
 	[Key.searchSummary]: "摘要",
 	[Key.searchContent]: "內容",
