@@ -4,121 +4,89 @@
   <img src="/assets/images/avatar.jpg" alt="雪穗（Yuki）" width="140" style="border-radius:50%;" />
 </p>
 
-<p align="center">
-  <b>雪穗（Yuki）</b><br/>
-  某高校软件工程专业 2026 级大一学生 · 全栈开发 / LLM Agent / 移动端跨平台 / AI 训练工程<br/>
-  技术博客 <a href="https://yiyu14.top">yiyu14.top</a>　·　GitHub <a href="https://github.com/cixiy1">cixiy1</a>
-</p>
+[下载 PDF](/files/resume-yuki.pdf)　[下载 Word](/files/resume-yuki.docx)　[下载 Markdown](/files/resume-yuki.md)
 
-<p align="center">
-  <a href="/files/resume-yuki.pdf"><b>📄 下载 PDF 简历</b></a>　·　<a href="/files/resume-yuki.docx"><b>📝 下载 Word 简历</b></a>　·　<a href="/files/resume-yuki.md"><b>📋 下载 Markdown 简历</b></a>
-</p>
+**大一学生｜全栈开发｜LLM Agent｜跨平台应用｜AI 工程**
 
----
+GitHub：[github.com/cixiy1](https://github.com/cixiy1)　技术博客：[yiyu14.top](https://yiyu14.top)
 
-## 一、基本信息
+邮箱：`yiyu14@foxmail.com`　/　`yukiho1420@gmail.com`
 
-| 项 | 内容 |
-|---|---|
-| 姓名 | 雪穗（Yuki） |
-| 身份 | 某高校软件工程专业 大一学生（2026 级） |
-| 技术博客 | [yiyu14.top](https://yiyu14.top) |
-| GitHub | [cixiy1](https://github.com/cixiy1) |
-| 主要方向 | 全栈开发 · LLM Agent · 移动端跨平台 · AI 训练工程 |
+## 个人简介
 
-## 二、技术栈与能力自测
+大一学生，持续进行全栈应用、LLM Agent、跨平台移动应用、边缘 AI 和具身智能工程实践。具备从需求分析、系统设计、编码实现到 CI/CD 部署、真机验证和技术文档整理的完整项目经验，关注系统可靠性、数据同步、模型调用链和安全设计。
 
-| 领域 | 自评分 | 代表工具 / 框架 | 说明 |
-|---|---|---|---|
-| Python | ★★★★★ | asyncio、LLM SDK、SQLite | Agent 内核、校园系统服务端主力 |
-| TypeScript / Astro | ★★★★★ | Astro 7、Svelte、Tailwind | 个人博客全站二次开发 |
-| Dart / Flutter | ★★★★★ | Flutter 3、Material 3、go_router | 跨五端班级应用，自研沉浸式标题栏 |
-| 前端框架 | ★★★★☆ | Vue 3、Nuxt 4 | EduSync 前台、fsp 结赛作品 |
-| LLM / Agent | ★★★★☆ | OpenAI / Anthropic、自建 kernel | 事件/记忆/上下文/策略/技能内核 |
-| CI/CD 与云 | ★★★★☆ | Cloudflare Pages、GitHub Actions | 推送即上线、APK 自动发版 |
-| 移动端工程 | ★★★★☆ | 应用内更新、离线优先同步 | 三源回退 + 本地兜底 |
-| 训练工程 | ★★★☆☆ | 多卡调度、进程管理（在研） | ChestSmartDiagnosis 在研 |
+## 核心能力
 
-## 三、项目经历
+- **后端与 Agent**：Python、asyncio、SQLite、OpenAI / Anthropic Provider；具备事件总线、记忆、上下文、策略、技能和工具系统设计经验。
+- **前端与全栈**：TypeScript、Astro、Svelte、Vue 3、Nuxt 4、Tailwind；能够完成数据驱动页面、实时同步和管理后台。
+- **移动端**：Dart、Flutter 3、Material 3、go_router；具备跨平台适配、离线优先同步、应用内更新和发布链路建设经验。
+- **工程化与部署**：GitHub Actions、Cloudflare Pages、自动构建、签名 APK、版本发布、日志与运行维护。
+- **AI 工程**：多卡训练任务调度、GPU 资源监控、远程日志管理；具备模型服务接入和推理链路分析经验。
 
-### 1. 雪穗博客（Yuki Blog）· 已上线
-- 基于 Astro 7 + Firefly 主题二次开发的静态博客，Cloudflare Pages 托管，推送 main 即自动构建上线。
-- 班级动态课表（按周次推算、六种调课调整、数据驱动）；教材书单、新生组队匹配、站点统计等页面；文章系列、项目展示、待办清单等交互组件；长期维护主题升级与线上 bug。
+## 项目经历
 
-### 2. Yuki-Blog App（Flutter 班级应用）· 开发中
-- 一套代码跑 Android / iOS / macOS / Windows / Web，核心为动态课程表（与博客同源，改一次 JSON 两端更新，无需发版）。
-- 光感沉浸标题栏（自研分带 BackdropFilter）；应用内更新（版本比对 + 流式下载 + 系统安装器，CI 自动构建签名 APK）；离线优先同步（站点 / raw / jsDelivr 三源回退）。
+### [CTM 持续计算实验](https://yiyu14.top/projects/ctm/)
 
-### 3. Yuki Agent（Python Agent 内核）· 开发中
-- 可嵌入的 agent 运行时：事件总线、记忆、上下文组装、策略与审批、模型接入、技能与工具。
-- 会话管理（/save、/load、/sessions）、外置工具包热加载（/pkg install）、Provider 可切换。
+设计训练批次顺序对照实验，跟踪输入结束后模型能否保持判断。以四题全对为整表正确，第 128 步两组均答对相同的 48 张表，第 4096 步原序组仍答对 48 张，逆序组为 0 张。公开实验材料与注意力头交互教程。
 
-### 4. EduSync · 学校多媒体设备互联系统 · 已归档
-- Vue 3 + Python，设备实时状态检测与上报、服务端远程介入终端、教育资源多端共享。
-- 2025 粤港澳学生信息科技创新大赛二等奖作品。
+### [Go2 四足机器人视觉导航](https://yiyu14.top/projects/go2/)
 
-### 5. fsp · AI 自主学习系统 · 结赛作品
-- 华为开发者竞赛「AI 自主学习系统设计大赛」参赛作品，已结赛。
-- Nuxt 4 + @nuxt/ui + SQLite，大模型走华为云 MaaS：一句话说出想学的方向，访谈后生成技能关卡与学习资料。
+分析约 71 秒真机日志，测得上层决策平均约 0.71 Hz，底层运动策略采样值为 49–51 Hz。结合云端视觉与文本请求耗时、调度限频，设计 Jetson Orin NX 端侧验证方案。
 
-### 6. ChestSmartDiagnosis · 多卡训练调度 · 在研
-- 多卡训练调度服务及网页控制台，覆盖终端子命令，支持远程显卡、日志与训练管理。
+### [ChestSmartDiagnosis 胸片十类多标签分类](https://yiyu14.top/projects/chest-smart-diagnosis/)
 
-## 四、技术博客与写作（代表性作品）
+使用 PyTorch 从随机初始化训练 DenseNet121，按患者划分数据，按检查聚合多张胸片的预测。主办方单折验证集（1,422 张）Macro-AUC 为 0.7875。开发多机任务队列与网页控制台，统一管理 MPS、RTX 3090 和 RTX 4060 上的任务、日志及检查点。
 
-> 全部发布于本站，持续更新；按能力维度归类，作为对应能力的可验证佐证。
+### [稻安智医 水稻病虫害辅助诊疗系统](https://yiyu14.top/projects/daoan-medintel/)
 
-- **[在 macOS 上从零解密微信本地数据库](/posts/macos-wechat-db-decrypt/)**（2026-10-27）— SQLCipher 4 密钥验证、CCKeyDerivationPBKDF2 钩子、zstd 消息体解析。*体现：逆向分析、密码学实践、跨平台取证。*
-- **[做一个只读的微信本地数据工作台](/posts/yuki-workbench-readonly/)**（2026-10-27）— FastAPI + Vue，WAL 快照解密、2 秒增量同步 + SSE 推送。*体现：全栈开发、实时同步架构。*
-- **[从零搭一只住在 QQ 里的鲸鱼娘：大肥鱼机器人](/posts/dafeiyu-qq-bot-setup/)**（2026-10-27）— AstrBot + NapCat + DeepSeek 接入 QQ 群。*体现：Agent / 机器人工程、协议端对接、插件开发。*
-- **[让 AI 生成的代码不再满屏警告：IDEA 无头静态检查](/posts/idea-headless-inspection/)**（2026-08-27）— 把命令行检查器接入 Agent 工作流。*体现：工具链自动化。*
-- **[软件2615 动态课表](/posts/software-2615-schedule/)**（2026-09-21）— 按周次推算、支持调课 / 换教室 / 停课 / 新增，数据驱动。*体现：数据驱动交互组件。*
-- **[新生组队匹配](/posts/dorm-match/)**（2026-09-13，AES-256-GCM 加密）— 问卷数据组队视图，支持筛选与微信号复制。*体现：前端交互 + 前端加密。*
-- **[真・一键激活 JetBrains 全家桶](/posts/jetbrains-activation-ckey-run/)**（2026-09-08，转载整理）— 跨平台全自动激活方案。*体现：资料甄别与系统化整理。*
+在树莓派 5 上用 ONNX Runtime 部署 YOLOv8n-seg，实测单帧推理 295–350 ms。将视频流调至 720p 后，客户端 CPU 占用从 41% 降至 11%–17%。通过 FastAPI 连接 Flutter 客户端与本地知识库，断网时保留病斑识别和规程查询。
 
-## 五、我能解决什么
+### [Yuki Agent 可嵌入式智能体内核](https://yiyu14.top/projects/yuki/)
 
-- **个人站点与内容平台**：从零搭建并长期维护生产级静态博客（CI/CD 自动上线、站内搜索、数据驱动组件、主题定制）。
-- **跨平台移动应用**：用 Flutter 交付可离线、可应用内更新的真实应用，打通 GitHub Actions 自动构建与分发。
-- **LLM Agent 基础设施**：事件/记忆/上下文/策略/技能/工具内核，支持外置工具热加载与多模型切换。
-- **校园 / 教育类系统**：设备监控、远程控制、资源分发等中心化运维场景的全栈实现。
-- **AI 训练工程**：多卡训练任务调度、显卡与日志的远程可视化管理。
-- **技术写作与逆向探索**：在博客输出原创技术文章，具备独立排查与文档化能力。
+用 Python 将事件、记忆、上下文组装与工具审批封装为独立内核，支持切换 OpenAI 和 Anthropic 接口。开发示例聊天客户端，实现会话恢复与外置工具包热加载。
 
-## 六、奖项与荣誉
+### [FSP 大肥鱼学习平台](https://yiyu14.top/projects/fatfish-study-platform/)
 
-| 时间 | 赛事 / 奖项 | 等级 | 作品 | 备注 |
-|---|---|---|---|---|
-| 2025-07 | 2025 年粤港澳学生信息科技创新大赛（计算思维类代码编程 高中组） | **二等奖** | 《学校多媒体设备互联系统》 | 广东省教育厅；与同学合作 |
-| 2024-08 | 2024 年粤澳学生信息科技创新大赛（计算思维类代码编程 高中组） | 三等奖 | 《校园语声》 | 广东省教育厅 |
-| 2025-01 | 第三届市级青少年编程大赛（信息学算法挑战赛 高中组） | 三等奖 | — | 市级科协、教育局等六单位 |
-| 2025-06 | 2025 年市级普通高中信息技术学科（高二）竞赛 | 三等奖 | — | 市级教师发展中心 |
+基于 Nuxt、Vue 和 SQLite 开发个性化学习平台。通过 3–5 轮访谈生成学习方向和分关资料，按阶段测评结果调整后续学习顺序，支持带站内资料引用的答疑。
 
-> 应本人要求，奖项署名与所属单位已隐去，可提供原件核验。
+### [雪穗博客与内容管理后台](https://yiyu14.top/projects/yuki-blog/)
 
-## 七、教育经历
+基于 Astro 和 Firefly 开发博客，使用 Svelte 构建交互组件，接入 Pagefind 全文搜索。通过 Vue、Cloudflare Workers 和 D1 实现账号、草稿与评论管理。
 
-- 高中：广东省某中学（2025 年毕业），期间连续在省级、市级信息科技赛事获奖。
-- 大学：某高校软件工程专业 大一（2026 级，在读）。
+### [Yuki Community 社交社区](https://yiyu14.top/projects/yuki-community/)
 
----
+开发独立的图文与视频社区，支持发布项目动态、按话题浏览、评论交流、关注作者和收藏内容。
 
-## 📮 联系我
+### [知流 可交互架构画布](https://yiyu14.top/projects/knowflow-canvas/)
 
-- **QQ**：2132539636
-- **邮箱**：[2132539636@qq.com](mailto:2132539636@qq.com)
-- **GitHub**：[cixiy1](https://github.com/cixiy1)
+使用 Vue 开发三栏架构画布。通过落点计算与碰撞检测预览拖放位置，根据相邻卡片与栏边界约束缩放，自动排版时保留连接关系。
 
-## 🛠️ 关于本站
+### [北校区漫游](https://yiyu14.top/projects/north-campus/)
 
-本站使用 **Astro** 构建，基于 [Firefly](https://github.com/CuteLeaf/Firefly) 主题（Fuwari 二次开发），部署在 Cloudflare Pages，由 GitHub 自动构建。支持文章写作、音乐播放器、相册与书签、评论系统、亮暗主题切换。
+参考校园示意图、实拍照片和视频搭建浏览器三维场景，实现路线选择、地图与拍照功能。开发实景对照页，支持拖动分界线比较照片和虚拟场景，并从对应机位进入漫游。
 
-## 📎 附件
+### [软件 2615 班级考勤](https://yiyu14.top/projects/attendance/)
 
-- [📄 个人开发简历（PDF）](/files/resume-yuki.pdf)
-- [📝 个人开发简历（Word）](/files/resume-yuki.docx)
-- [📋 个人开发简历（Markdown）](/files/resume-yuki.md)
+按教学周登记考勤，自动合并连续节次、拆分间隔时段。支持 Excel 名单导入、周表预览和 JSON 备份，导出时保留学校模板的表头、列宽与打印设置。
 
----
+### [Yuki-Blog App 跨平台班级应用](https://yiyu14.top/projects/yuki-blog-app/)
 
-*感谢你的来访！希望在这里能找到对你有用的内容！*
+用 Flutter 开发五端应用，支持六类课表调整、考勤登记与 Excel 周表导出。课表与博客共用数据源，三个网络来源均不可用时读取内置课表。通过 GitHub Actions 自动测试、签名并发布 Android 安装包。
+
+### [EduSync 学校多媒体设备互联系统](https://yiyu14.top/projects/edusync/)
+
+与同学合作开发面向 Windows 电脑和希沃一体机的集中管理系统，完成终端状态采集、实时上报和服务端数据库设计。
+
+## 竞赛与荣誉
+
+- 2026 年第八届全国高校计算机能力挑战赛人工智能挑战赛，参赛作品《ChestSmartDiagnosis》。
+- 2026 年“一带一路”暨金砖国家技能发展与技术创新大赛，AI+应用创新与安全设计赛项，高职组大湾区赛区，参赛作品《稻安智医》。
+- 2025 年粤港澳学生信息科技创新大赛，计算思维类代码编程高中组二等奖，作品《学校多媒体设备互联系统》；与同学合作完成。
+- 2024 年粤澳学生信息科技创新大赛，计算思维类代码编程高中组三等奖，作品《校园语声》。
+- 第三届市级青少年编程大赛，信息学算法挑战赛高中组三等奖。
+- 2025 年市级普通高中信息技术学科竞赛高二组三等奖。
+
+## 技术写作
+
+持续在个人博客输出全栈工程、LLM Agent、逆向分析、前端架构、边缘 AI 和具身智能文章，代表主题包括 macOS 微信本地数据库分析、只读数据工作台、QQ 机器人接入、IDE 无头静态检查、动态课表、稻安智医和 Go2 VLA 推理瓶颈分析。
