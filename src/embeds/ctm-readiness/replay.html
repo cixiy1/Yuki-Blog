@@ -1,0 +1,19 @@
+<section>
+<div class="row"><span class="kicker">02　/　真实轨迹回放</span><label>选择问题　<select id="case"></select></label></div>
+<h2>在这一步给出答案吗？</h2>
+<p>左右各走一步，判断能否到达同一个终点。</p>
+<div class="routes" id="routes"></div>
+<div class="row"><label for="step">观察到第 <b id="time"></b> 步</label><div class="row"><button type="button" id="prev" aria-label="前一个观测点">←</button><button type="button" id="next" aria-label="后一个观测点">→</button></div></div>
+<input id="step" type="range" min="0" max="7" step="1" value="0">
+<div id="ticks" aria-hidden="true"></div>
+<div class="stats">
+<div><small>CTM 当前选择</small><strong id="answer"></strong></div>
+<div><small>判断器得分</small><strong id="value"></strong></div>
+<div><small>首次触发</small><strong id="trigger"></strong></div>
+</div>
+<p class="caption" id="meaning"></p>
+<div class="row"><button type="button" class="show" id="reveal">揭晓至第 512 步</button><button type="button" id="restart">从头再看</button></div>
+<div id="later" hidden><div class="row"><strong>CTM 的选择</strong><small>绿色为正确，橙色为错误</small></div><svg viewBox="0 0 550 62" role="img" aria-label="第 1 至 512 步是否答对"></svg>
+<p id="result" aria-live="polite"></p></div>
+<small>每个观测点只使用当时的激活。达到阈值后只记录首次回答，后面仍继续计算。四个例子按现象挑选，不代表出现频率。</small>
+</section>

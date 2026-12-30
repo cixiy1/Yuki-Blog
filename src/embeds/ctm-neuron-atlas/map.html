@@ -1,0 +1,24 @@
+<main aria-label="2 号神经元交互图谱">
+<header>
+<div><div class="eyebrow">CTM　/　02　　实测图谱</div><h1>128 个循环神经元</h1></div>
+<form id="locate"><label for="unit">编号 </label><input id="unit" type="number" min="0" max="127" required value="53"> <button type="submit">定位</button></form>
+</header>
+<div class="controls"><div id="tabs"></div><select id="filter" aria-label="高亮通路"><option value="-1">全部 128 个</option></select></div>
+<div id="legend" class="legend"></div>
+<fieldset id="grid" aria-label="按编号选择神经元"></fieldset>
+<div id="key" class="muted" aria-live="polite"></div>
+<div class="quick"><button type="button" class="jump" data-id="27">27 早期</button><button type="button" class="jump" data-id="53">53 内部</button><button type="button" class="jump" data-id="80">80 恢复</button><button type="button" class="jump" data-id="63">63 输出</button></div>
+<aside id="details">
+<div class="row"><div id="title"></div><div><button type="button" id="prev" aria-label="上一个">←</button> <button type="button" id="next" aria-label="下一个">→</button></div></div>
+<p id="summary"></p>
+<div class="cols" id="stats"></div>
+<div id="partners"></div>
+<details id="more"><summary>配对、衰减及输出分差</summary><div id="pairtable"></div></details>
+<details><summary>早期与晚期的交换实验</summary><h3>第 1 步交换</h3><div id="early"></div><h3>第 160 步交换</h3><div id="late"></div></details>
+<details><summary id="chartTitle">平均激活曲线</summary>
+<div class="legend"><span><i class="dot" style="background:#00796e"></i>正确答案为相同</span><span><i class="dot" style="background:#ae5128"></i>正确答案为不同</span></div>
+<div id="curve"></div>
+<input class="scrub" type="range" min="0" max="128" value="32" id="tick" aria-label="内部时间步"><div id="scrubval"></div>
+<small>拖动滑杆查看第 0–128 步。两类各 256 问，纵轴随神经元调整。曲线分离只表明激活与答案相关。</small>
+</details>
+</aside></main>
