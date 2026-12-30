@@ -33,6 +33,7 @@ interface PostInfoRow {
 }
 
 export interface PostInfo {
+	postId: number;
 	ownerUid: number | null;
 	exists: boolean;
 	title: string;
@@ -57,6 +58,7 @@ async function postInfo(
 	if (!slug) {
 		return {
 			ownerUid: null,
+			postId: 0,
 			exists: false,
 			title: "",
 			published: false,
@@ -77,7 +79,8 @@ async function postInfo(
 			Boolean(row.repo_path) &&
 			row.repo_path?.startsWith("src/content/posts/") === true;
 		return {
-			ownerUid: row.uid,
+			ownerUid: published ? null : row.uid,
+			postId: published ? 0 : row.id,
 			exists: true,
 			title: row.title ?? "",
 			published,
@@ -91,6 +94,7 @@ async function postInfo(
 	const hit = posts.find((post) => post.slug === slug);
 	return {
 		ownerUid: null,
+		postId: 0,
 		exists: Boolean(hit),
 		title: hit?.title ?? "",
 		published: true,
@@ -124,7 +128,7 @@ collab.get("/", requireAuth, async (c) => {
 	if (!info.exists)
 		return c.json({ error: "not_found", message: "文章不存在" }, 404);
 
-	const post = { slug, ownerUid: info.ownerUid };
+	const post = { slug, ownerUid: info.ownerUid, postId: info.postId };
 	if (!(await canEditPost(c.env.DB, user, post))) {
 		return c.json({ error: "forbidden", message: "这篇没有共享给你" }, 403);
 	}
@@ -133,7 +137,10 @@ collab.get("/", requireAuth, async (c) => {
 		slug,
 		limit: COLLAB_LIMIT,
 		canManage: canManageCollaborators(user, post),
-		members: await listCollaborators(c.env.DB, slug),
+		sync: canManageCollaborators(user, post)
+			? await syncGroups(c.env.DB, slug, info.postId)
+			: [],
+		members: await listCollaborators(c.env.DB, slug, info.postId),
 	});
 });
 
@@ -171,12 +178,18 @@ collab.post(
 		if (!info.exists)
 			return c.json({ error: "not_found", message: "文章不存在" }, 404);
 
-		const post = { slug, ownerUid: info.ownerUid };
+		const post = { slug, ownerUid: info.ownerUid, postId: info.postId };
 		if (!canManageCollaborators(user, post)) {
 			return c.json(FORBIDDEN, 403);
 		}
 
-		const result = await addCollaborator(c.env.DB, slug, account, user.uid);
+		const result = await addCollaborator(
+			c.env.DB,
+			slug,
+			account,
+			user.uid,
+			info.postId,
+		);
 		if (!result.ok) {
 			const map: Record<string, [number, string]> = {
 				not_found: [404, "没有这个登录名"],
@@ -204,14 +217,14 @@ collab.post(
 			uid: result.uid ?? 0,
 			title: info.title,
 			inviter: user.display_name || user.account,
-			link: info.link,
+			link: `${publicOrigin(c.req.raw, c.env.SITE_ORIGIN)}/admin/#/posts`,
 			published: info.published,
 		});
 
 		return c.json({
 			ok: true,
 			mail,
-			members: await listCollaborators(c.env.DB, slug),
+			members: await listCollaborators(c.env.DB, slug, info.postId),
 		});
 	},
 );
@@ -246,12 +259,12 @@ collab.post(
 		if (!info.exists)
 			return c.json({ error: "not_found", message: "文章不存在" }, 404);
 
-		const post = { slug, ownerUid: info.ownerUid };
+		const post = { slug, ownerUid: info.ownerUid, postId: info.postId };
 		if (!canManageCollaborators(user, post)) {
 			return c.json(FORBIDDEN, 403);
 		}
 
-		const removed = await removeCollaborator(c.env.DB, slug, uid);
+		const removed = await removeCollaborator(c.env.DB, slug, uid, info.postId);
 		if (!removed) {
 			return c.json({ error: "not_found", message: "名单里没有这个人" }, 404);
 		}
@@ -274,7 +287,7 @@ collab.post(
 		return c.json({
 			ok: true,
 			mail,
-			members: await listCollaborators(c.env.DB, slug),
+			members: await listCollaborators(c.env.DB, slug, info.postId),
 		});
 	},
 );
@@ -316,7 +329,7 @@ collab.post(
 		if (!info.exists)
 			return c.json({ error: "not_found", message: "文章不存在" }, 404);
 
-		const post = { slug, ownerUid: info.ownerUid };
+		const post = { slug, ownerUid: info.ownerUid, postId: info.postId };
 		if (!canManageCollaborators(user, post)) return c.json(FORBIDDEN, 403);
 
 		const org = await orgById(c.env.DB, orgId);
@@ -332,6 +345,13 @@ collab.post(
 			);
 		}
 
+		if (payload.sync === true) {
+			await c.env.DB.prepare(
+				"INSERT OR IGNORE INTO org_post_shares(slug,post_id,org_id,invited_by) VALUES(?1,?2,?3,?4)",
+			)
+				.bind(slug, info.postId, org.id, user.uid)
+				.run();
+		}
 		const uids = await orgMemberUids(c.env.DB, org.id);
 		let added = 0;
 		let skipped = 0;
@@ -339,7 +359,18 @@ collab.post(
 		const mails: string[] = [];
 
 		for (const uid of uids) {
-			const result = await addCollaboratorUid(c.env.DB, slug, uid, user.uid);
+			if (uid === info.ownerUid) {
+				skipped++;
+				continue;
+			}
+			const result = await addCollaboratorUid(
+				c.env.DB,
+				slug,
+				uid,
+				user.uid,
+				info.postId,
+				orgId,
+			);
 			if (!result.ok) {
 				// 自己（作者）与已经在名单里的人不算失败，跳过就好
 				if (result.code === "limit") {
@@ -356,7 +387,7 @@ collab.post(
 				uid,
 				title: info.title,
 				inviter: user.display_name || user.account,
-				link: info.link,
+				link: `${publicOrigin(c.req.raw, c.env.SITE_ORIGIN)}/admin/#/posts`,
 				published: info.published,
 			});
 			mails.push(mail);
@@ -366,7 +397,12 @@ collab.post(
 			actorUid: user.uid,
 			action: "post.collab.invite",
 			target: `post:${slug}`,
-			detail: { slug, org_id: org.id, count: added },
+			detail: {
+				slug,
+				org_id: org.id,
+				count: added,
+				sync: payload.sync === true,
+			},
 		});
 
 		return c.json({
@@ -381,7 +417,177 @@ collab.post(
 				no_mailer: mails.filter((item) => item === "no_mailer").length,
 				failed: mails.filter((item) => item === "failed").length,
 			},
-			members: await listCollaborators(c.env.DB, slug),
+			members: await listCollaborators(c.env.DB, slug, info.postId),
 		});
+	},
+);
+
+async function syncGroups(
+	db: D1Database,
+	slug: string,
+	postId: number,
+): Promise<{ id: number; name: string }[]> {
+	return (
+		(
+			await db
+				.prepare(
+					"SELECT o.id,o.name FROM org_post_shares s JOIN orgs o ON o.id=s.org_id WHERE s.slug=?1 AND s.post_id=?2",
+				)
+				.bind(slug, postId)
+				.all<{ id: number; name: string }>()
+		).results ?? []
+	);
+}
+
+collab.post(
+	"/unsync",
+	requireAuth,
+	requireJsonBody,
+	sameOriginGuard,
+	async (c) => {
+		const user = c.get("user");
+		if (!user) return c.json({ error: "unauthorized" }, 401);
+		const { slug, orgId } = await c.req.json().catch(() => ({}));
+		if (typeof slug !== "string" || !Number.isSafeInteger(orgId))
+			return c.json(BAD_SLUG, 400);
+		const info = await postInfo(c.env.DB, c.env.ASSETS, "", slug);
+		if (!info.exists || !canManageCollaborators(user, { slug, ...info }))
+			return c.json(FORBIDDEN, 403);
+		await c.env.DB.prepare(
+			"DELETE FROM org_post_shares WHERE slug=?1 AND post_id=?2 AND org_id=?3",
+		)
+			.bind(slug, info.postId, orgId)
+			.run();
+		await writeAudit(c.env.DB, {
+			actorUid: user.uid,
+			action: "post.collab.unsync",
+			target: `post:${slug}`,
+			detail: { orgId },
+		});
+		return c.json({ ok: true });
+	},
+);
+
+collab.get("/invites", requireAuth, async (c) => {
+	const user = c.get("user");
+	if (!user) return c.json({ error: "unauthorized" }, 401);
+	const rows =
+		await c.env.DB.prepare(`SELECT c.id,c.generation,c.post_id,c.slug,c.created_at, p.title,
+          coalesce(u.display_name,u.account) inviter, o.name org
+   FROM post_collaborators c JOIN users u ON c.invited_by=u.uid
+   LEFT JOIN posts p ON c.post_id=p.id
+   LEFT JOIN orgs o ON c.org_id=o.id
+   WHERE c.uid=?1 AND c.status='pending' ORDER BY c.updated_at DESC LIMIT 100`)
+			.bind(user.uid)
+			.all<{ post_id: number; title: string | null; slug: string }>();
+	const index = (rows.results ?? []).some((p) => !p.post_id)
+		? await readRepoPosts(c.env.ASSETS)
+		: [];
+	const titles = new Map(index.map((p) => [p.slug, p.title]));
+	return c.json({
+		invites: (rows.results ?? []).map((p) => ({
+			...p,
+			title: p.title || titles.get(p.slug) || p.slug,
+		})),
+	});
+});
+collab.post(
+	"/respond",
+	requireAuth,
+	requireJsonBody,
+	sameOriginGuard,
+	async (c) => {
+		const user = c.get("user");
+		if (!user) return c.json({ error: "unauthorized" }, 401);
+		const { id, generation, accept } = await c.req.json().catch(() => ({}));
+		if (
+			!Number.isSafeInteger(id) ||
+			!Number.isSafeInteger(generation) ||
+			typeof accept !== "boolean"
+		)
+			return c.json(
+				{ error: "bad_request", message: "请选择一条有效邀请" },
+				400,
+			);
+		const row =
+			await c.env.DB.prepare(`UPDATE post_collaborators SET status=?4,updated_at=datetime('now') WHERE
+   id=?1 AND uid=?2 AND generation=?3 AND status='pending'
+   AND (org_id IS NULL OR EXISTS (SELECT 1 FROM org_members m WHERE m.uid=?2 AND m.org_id=post_collaborators.org_id))
+   RETURNING slug`)
+				.bind(id, user.uid, generation, accept ? "active" : "declined")
+				.first<{ slug: string }>();
+		if (!row)
+			return c.json({ error: "stale", message: "邀请已撤销或已处理" }, 409);
+		await writeAudit(c.env.DB, {
+			actorUid: user.uid,
+			action: "post.collab.respond",
+			target: `post:${row.slug}`,
+			detail: { id, accept, generation },
+		});
+		return c.json({ ok: true });
+	},
+);
+
+// Offsets are relative to the visible text. Never store the selected content.
+collab.post(
+	"/presence",
+	requireAuth,
+	requireJsonBody,
+	sameOriginGuard,
+	async (c) => {
+		const user = c.get("user");
+		if (!user) return c.json({ error: "unauthorized" }, 401);
+		const { slug, tab, start, end, leave } = await c.req
+			.json()
+			.catch(() => ({}));
+		if (
+			typeof slug !== "string" ||
+			typeof tab !== "string" ||
+			!/^[a-zA-Z0-9-]{8,64}$/.test(tab)
+		)
+			return c.json(BAD_SLUG, 400);
+		const info = await postInfo(c.env.DB, c.env.ASSETS, "", slug);
+		if (!info.exists || !(await canEditPost(c.env.DB, user, { slug, ...info })))
+			return c.json({ error: "forbidden" }, 403);
+		const db = c.env.DB;
+		const now = Math.floor(Date.now() / 1000);
+		const valid =
+			Number.isSafeInteger(start) &&
+			start >= 0 &&
+			Number.isSafeInteger(end) &&
+			end >= start &&
+			end <= 1000000;
+		if (leave === true) {
+			await db
+				.prepare(
+					"DELETE FROM post_presence WHERE slug=?1 AND post_id=?2 AND uid=?3 AND tab=?4",
+				)
+				.bind(slug, info.postId, user.uid, tab)
+				.run();
+			return c.json({ editors: [] });
+		}
+		const results = await db.batch([
+			db.prepare("DELETE FROM post_presence WHERE seen<=?1").bind(now - 45),
+			db
+				.prepare(`INSERT INTO post_presence(slug,post_id,uid,tab,cursor_start,cursor_end,seen) VALUES (?1,?2,?3,?4,?5,?6,?7)
+     ON CONFLICT(slug,post_id,uid,tab) DO UPDATE SET cursor_start=?5,cursor_end=?6,seen=?7`)
+				.bind(
+					slug,
+					info.postId,
+					user.uid,
+					tab,
+					valid ? start : null,
+					valid ? end : null,
+					now,
+				),
+			db
+				.prepare(`SELECT p.uid,coalesce(u.display_name,u.account) name,p.cursor_start start,p.cursor_end end
+    FROM post_presence p JOIN users u ON p.uid=u.uid AND u.status='active'
+    WHERE p.slug=?1 AND p.post_id=?2 AND p.seen>?3 AND NOT(p.uid=?4 AND p.tab=?5)
+     AND (u.role='admin' OR u.uid=?6 OR EXISTS(SELECT 1 FROM post_collaborators pc WHERE pc.uid=p.uid AND pc.slug=p.slug AND pc.post_id=p.post_id AND pc.status='active'))
+    ORDER BY p.seen DESC LIMIT 16`)
+				.bind(slug, info.postId, now - 45, user.uid, tab, info.ownerUid),
+		]);
+		return c.json({ editors: results[2].results });
 	},
 );

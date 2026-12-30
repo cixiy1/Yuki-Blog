@@ -56,6 +56,8 @@ export interface MediaEntry {
 	url: string;
 	ref: string;
 	origin: "public" | "content";
+	width?: number;
+	height?: number;
 	name: string;
 	bytes: number;
 	ext: string;
@@ -189,7 +191,7 @@ function headAscii(bytes: Uint8Array, start: number, end: number): string {
  * 客户端的 mime 会说谎：Safari 的 canvas 编不出 webp，`toBlob(…, "image/webp")`
  * 直接退回 PNG，前端拿到的 blob 类型也照旧写着 webp。按 mime 取扩展名就会写出
  * 一个 `.webp` 的 PNG——手机相册、图片优化、部分浏览器都按声明格式解，解不出来。
- * 所以以实际字节为准，mime 只做兜底。
+ * 所以以实际字节为准，未知格式不接收。
  */
 export function sniffImageMime(bytes: Uint8Array): string | null {
 	if (
@@ -290,8 +292,8 @@ export async function uploadMedia(input: {
 	const dir = uploadDir(new Date());
 	const planned: Array<{ entry: MediaEntry; bytes: Uint8Array }> = [];
 	for (const file of files) {
-		// 实际字节优先，客户端声明的 mime 只当兜底
-		const mime = sniffImageMime(file.bytes) ?? file.mime;
+		// 按字节判断实际类型，无法识别时拒绝写入。
+		const mime = sniffImageMime(file.bytes) ?? "";
 		const ext = extForMime(mime);
 		if (!ext) {
 			return {
@@ -554,7 +556,7 @@ export async function replaceMedia(input: {
 		};
 	}
 
-	const mime = sniffImageMime(file.bytes) ?? file.mime;
+	const mime = sniffImageMime(file.bytes) ?? "";
 	const ext = extForMime(mime);
 	if (!ext) {
 		return {
@@ -586,6 +588,13 @@ export async function replaceMedia(input: {
 
 	const index = await readMediaIndex(env.ASSETS);
 	const slugs = index.refs[oldEntry.name] ?? [];
+	if (slugs.includes("[受限文章]"))
+		return {
+			ok: false,
+			status: 409,
+			message: "受限文章正在引用该图片，请先手动更新引用",
+			...empty,
+		};
 	const postPaths = await readPostPaths(env.ASSETS);
 
 	const targets = new Set<string>(CONFIG_FILES);

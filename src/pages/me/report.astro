@@ -1,0 +1,29 @@
+---
+import logo from "@/assets/images/logo/firefly-light.png";
+import PublicReport from "@/components/user/PublicReport.svelte";
+import StandaloneTheme from "@/components/user/StandaloneTheme.astro";
+import { siteConfig } from "@/config";
+---
+<!doctype html>
+<html lang="zh-CN" style={`--hue:${siteConfig.themeColor.hue}`}>
+ <head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <meta name="robots" content="noindex, nofollow"/>
+  <meta name="referrer" content="no-referrer"/>
+  <title>年度报告 · {siteConfig.title}</title>
+ </head>
+ <body>
+  <StandaloneTheme/>
+  <header><a rel="noreferrer" href="/"><img src={logo.src} width="28" height="28" alt=""/>{siteConfig.title}</a></header>
+  <main><PublicReport client:load/></main>
+ </body>
+</html>
+<style>
+ :global(html){background:var(--page-bg);--ink:#182125;--prose:#35455b;--muted-ink:#5c696e;--action:oklch(.45 .088 var(--hue));color:var(--prose);font-family:system-ui,sans-serif}
+ body{max-width:50rem;margin:auto;padding:0 clamp(.65rem,2vw,1.4rem) 3rem}
+ header{padding:1.3rem .65rem}
+ a{display:inline-flex;gap:.55rem;align-items:center;font-weight:700;color:var(--ink);text-decoration:none}
+ main{background:var(--card-bg);border:1px solid var(--line-divider);border-radius:1rem;padding:clamp(1.4rem,3vw,2.65rem)}
+ :global(html.dark){--ink:#edf4f4;--prose:#d3dce1;--muted-ink:#acbbb9;--action:var(--primary);color-scheme:dark} :global(.dark) img{filter:invert(1)}
+</style>

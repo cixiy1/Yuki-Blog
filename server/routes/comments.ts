@@ -6,6 +6,7 @@ import {
 	deleteCommentTree,
 	findCommentById,
 	findReplyTarget,
+	guestPending,
 	hashGuestToken,
 	insertComment,
 	isValidTarget,
@@ -17,7 +18,9 @@ import {
 	writeCommentSettings,
 } from "../lib/comments";
 import { hmacSha256Hex, randomToken } from "../lib/crypto";
+import { publicOrigin } from "../lib/origin";
 import { consumeRate } from "../lib/ratelimit";
+import { notifyReply } from "../lib/reply-notify";
 import { requireRole } from "../middleware/auth";
 import { requireJsonBody, sameOriginGuard } from "../middleware/guard";
 import type { AppEnv } from "../types";
@@ -95,8 +98,97 @@ comments.get("/count", async (c) => {
 		.split(",")
 		.map((item) => item.trim())
 		.filter((item) => isValidTarget(item));
+	const { enabled } = await readCommentSettings(c.env.DB);
+	if (!enabled) return c.json({ counts: {}, enabled: false });
 	const counts = await countComments(c.env.DB, targets);
 	return c.json({ counts });
+});
+
+comments.post("/mine", requireJsonBody, sameOriginGuard, async (c) => {
+	const doc = await c.req.json().catch(() => null);
+	if (
+		typeof doc?.target !== "string" ||
+		!isValidTarget(doc.target) ||
+		!Array.isArray(doc.proofs) ||
+		doc.proofs.length > 200
+	)
+		return c.json({ error: "invalid_request" }, 400);
+	const settings = await readCommentSettings(c.env.DB);
+	return c.json({
+		items: settings.enabled
+			? await guestPending(c.env.DB, doc.target, doc.proofs)
+			: [],
+	});
+});
+
+comments.patch("/:id", requireJsonBody, sameOriginGuard, async (c) => {
+	const db = c.env.DB;
+	const id = Number(c.req.param("id"));
+	if (!Number.isSafeInteger(id) || id < 1)
+		return c.json({ error: "invalid_id" }, 400);
+	const row = await findCommentById(db, id);
+	if (
+		!row ||
+		row.uid !== null ||
+		!(await verifyGuestToken(
+			c.req.header("x-comment-token") ?? "",
+			row.guest_token_hash,
+		))
+	)
+		return c.json({ error: "forbidden", message: "无法确认评论归属" }, 403);
+	const settings = await readCommentSettings(db);
+	if (!settings.enabled || !settings.allowGuest || row.status === "rejected")
+		return c.json({ error: "closed", message: "这条评论当前无法修改" }, 403);
+	const data = await c.req.json().catch(() => null);
+	const body = typeof data?.body === "string" ? data.body.trim() : "";
+	if (
+		!body ||
+		charLength(body) > settings.maxLength ||
+		!Number.isSafeInteger(data.revision)
+	)
+		return c.json(
+			{
+				error: "invalid_body",
+				message: `请填写 1–${settings.maxLength} 字的评论`,
+			},
+			400,
+		);
+	const ipHash = await ipHashOf(c.env.SESSION_SECRET ?? "dev", clientIp(c));
+	const rate = await consumeRate(
+		db,
+		"comment-edit",
+		ipHash,
+		30,
+		3600,
+		Math.floor(Date.now() / 1000),
+	);
+	if (!rate.allowed)
+		return c.json(
+			{ error: "rate_limited", message: "修改过于频繁，请稍后再试" },
+			429,
+		);
+	const status =
+		settings.requireApproval || row.status === "pending"
+			? "pending"
+			: "approved";
+	const updated = await db
+		.prepare(`UPDATE comments SET body_md=?1,status=?2,updated_at=datetime('now'),
+		revision=revision+1,reviewed_by=NULL,reviewed_at=NULL
+		WHERE id=?3 AND revision=?4 AND status=?5 AND uid IS NULL AND guest_token_hash=?6 RETURNING id`)
+		.bind(body, status, id, data.revision, row.status, row.guest_token_hash)
+		.first();
+	if (!updated)
+		return c.json(
+			{ error: "stale", message: "评论状态已变化，请刷新后再修改" },
+			409,
+		);
+	await writeAudit(db, {
+		action: "comment.edit",
+		target: `${row.target}#${id}`,
+		detail: { status, comment_id: id, by_guest_token: true },
+		ipHash,
+	});
+	return c.json({ id, status });
 });
 
 comments.post("/", requireJsonBody, sameOriginGuard, async (c) => {
@@ -243,6 +335,10 @@ comments.post("/", requireJsonBody, sameOriginGuard, async (c) => {
 		ipHash,
 	});
 
+	if (parentId && status === "approved")
+		c.executionCtx.waitUntil(
+			notifyReply(c.env, id, publicOrigin(c.req.raw, c.env.SITE_ORIGIN)),
+		);
 	return c.json(
 		{
 			id,
@@ -280,7 +376,8 @@ comments.delete("/:id", sameOriginGuard, async (c) => {
 	let allowed = false;
 	if (user) {
 		allowed = user.role === "admin" || row.uid === user.uid;
-	} else {
+	}
+	if (!allowed && row.uid === null) {
 		allowed = await verifyGuestToken(
 			c.req.header("x-comment-token") ?? "",
 			row.guest_token_hash,
@@ -319,7 +416,8 @@ comments.delete("/:id", sameOriginGuard, async (c) => {
  */
 export const commentsAdmin: Hono<AppEnv> = new Hono<AppEnv>();
 
-commentsAdmin.use("/*", requireRole("reviewer"));
+commentsAdmin.use("/comments", requireRole("reviewer"));
+commentsAdmin.use("/comments/*", requireRole("reviewer"));
 
 commentsAdmin.get("/comments", async (c) => {
 	const status = c.req.query("status") ?? "pending";
@@ -346,6 +444,7 @@ commentsAdmin.post(
 		const id = Number(c.req.param("id"));
 		const payload = (await c.req.json().catch(() => ({}))) as {
 			status?: unknown;
+			revision?: unknown;
 		};
 		const status = payload.status;
 		if (
@@ -364,10 +463,20 @@ commentsAdmin.post(
 			return c.json({ error: "not_found", message: "评论不存在" }, 404);
 		}
 
-		const ok = await setCommentStatus(c.env.DB, id, status, user.uid);
+		const revision = payload.revision;
+		if (typeof revision !== "number" || !Number.isSafeInteger(revision))
+			return c.json({ error: "stale", message: "请刷新待审列表" }, 409);
+		const ok = await setCommentStatus(c.env.DB, id, status, user.uid, revision);
 		if (!ok) {
-			return c.json({ error: "not_found", message: "评论不存在" }, 404);
+			return c.json(
+				{ error: "stale", message: "评论刚被修改，请重新查看后审核" },
+				409,
+			);
 		}
+		if (status === "approved")
+			c.executionCtx.waitUntil(
+				notifyReply(c.env, id, publicOrigin(c.req.raw, c.env.SITE_ORIGIN)),
+			);
 		await writeAudit(c.env.DB, {
 			actorUid: user.uid,
 			action: "comment.review",

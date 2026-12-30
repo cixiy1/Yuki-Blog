@@ -49,9 +49,10 @@
   }
 }
 
-/* 确保平滑滚动 */
-html {
+@media (prefers-reduced-motion: no-preference) {
+  html {
     scroll-behavior: smooth;
+  }
 }
 
 /* 全站键盘焦点基线；组件可以在更高的层中覆盖间距或形态。 */

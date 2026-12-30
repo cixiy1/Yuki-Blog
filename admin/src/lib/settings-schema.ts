@@ -85,6 +85,7 @@ export type ConfigNamespace =
 	| "friends"
 	| "banner"
 	| "announcement"
+	| "structure"
 	| "sponsor";
 
 const switchField = (
@@ -93,6 +94,20 @@ const switchField = (
 	help?: string,
 ): SettingField => ({ path, label, type: "switch", help });
 
+const textCell=(path:string,label:string):ListItemField=>({path,label,type:"text"});
+const enabled:ListItemField={path:"enabled",label:"启用",type:"switch"};
+const weight:ListItemField={path:"weight",label:"权重",type:"number",min:0,max:9999};
+const sideTypes=["profile","announcement","categories","tags","sidebarToc","advertisement","stats","calendar","music","siteInfo","postStats","dynamic","friends"];
+const sidebarField=(path:string,label:string):SettingField=>({
+	path,label,type:"list",itemTitle:"type",itemFields:[
+		{path:"type",label:"组件",type:"select",options:sideTypes.map(value=>({label:value,value}))},
+		{...enabled,path:"enable"},
+		{...enabled,path:"showTitle",label:"显示标题"},
+		{...enabled,path:"showOnPostPage",label:"在文章页显示"},
+		...(path==="mobile"?[]:[{...enabled,path:"sticky",label:"滚动时吸顶"}])
+	]
+});
+const modeField=(path:string,label:string):SettingField=>({path,label,type:"select",options:[{value:"dynamic",label:"浏览时获取"},{value:"static",label:"构建时获取"}]});
 export const SETTING_GROUPS: SettingGroup[] = [
 	{
 		key: "basic",
@@ -778,6 +793,38 @@ export const SETTING_GROUPS: SettingGroup[] = [
 		],
 	},
 	{
+		key:"navigation",label:"导航与侧栏",desc:"按列表顺序显示。保存并发布后生效。",
+		sections:[
+			{title:"导航菜单",namespace:"structure",note:"一级菜单的上级留空。子菜单填写对应的一级名称，纯分组地址填 #。",fields:[
+				{path:"navigation",label:"导航项",type:"list",itemTitle:"name",itemFields:[
+					textCell("name","名称"),textCell("parent","上级名称"),textCell("url","站内路径或网址"),textCell("icon","图标"),{...enabled,path:"external",label:"新窗口打开"}
+				]}
+			]},
+			{title:"侧栏组件",namespace:"structure",note:"用每行的上下按钮调整顺序。已有组件的专属参数会保留。",fields:[sidebarField("left","左侧"),sidebarField("right","右侧"),sidebarField("mobile","移动端底部")]}
+		]
+	},
+	{
+		key:"bookmarks",label:"书签导航",desc:"书签与分组通过编号关联。权重越高越靠前。",sections:[
+			{title:"分组与链接",namespace:"structure",fields:[
+				{path:"groups",label:"书签分组",type:"list",itemTitle:"name",itemFields:[textCell("id","分组编号"),textCell("name","分组名称"),textCell("icon","图标"),textCell("desc","描述"),weight,enabled]},
+				{path:"bookmarks",label:"书签",type:"list",itemTitle:"title",itemFields:[textCell("group","分组编号"),textCell("title","名称"),textCell("url","网址"),textCell("icon","图标"),textCell("desc","描述"),weight,enabled]}
+			]}
+		]
+	},
+	{
+		key:"watchlist",label:"追番与游戏",desc:"这里保存公开账号。页面开关在基本设置中，访问密钥不随配置发布。",sections:[
+			{title:"账号与更新方式",namespace:"site",fields:[
+				{path:"bilibili.uid",label:"哔哩哔哩 UID",type:"text"},
+				{path:"bangumi.userId",label:"Bangumi 用户名",type:"text"},
+				modeField("bangumi.mode","Bangumi 更新方式"),
+				{path:"vndb.userId",label:"VNDB 用户名",type:"text"},
+				modeField("vndb.mode","VNDB 更新方式"),
+				switchField("vndb.downloadCovers","构建时下载 VNDB 封面"),
+				{path:"mal.username",label:"MyAnimeList 用户名",type:"text"}
+			]}
+		]
+	},
+	{
 		key: "friends",
 		label: "友链",
 		desc: "友链页文案与条目。发布后生效。",
@@ -823,10 +870,11 @@ export const SETTING_GROUPS: SettingGroup[] = [
 							{
 								path: "imgurl",
 								label: "头像地址",
-								type: "text",
+								type: "image",
 								placeholder: "https://",
 							},
 							{ path: "desc", label: "描述", type: "text" },
+							{ path: "tags", label: "标签", type: "tags", placeholder: "用逗号分隔，最多 8 个" },
 							{
 								path: "siteurl",
 								label: "站点地址",

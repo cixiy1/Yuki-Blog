@@ -1,0 +1,144 @@
+/* Reader controls share the theme's existing layout. Scope font changes to prose. */
+body.reader-focus :is(#left-sidebar,#right-sidebar,#mobile-bottom-sidebar,#category-bar-wrapper){display:none!important}
+body.reader-focus:not(.immersive-reading) #main-grid{display:block!important;max-width:52rem!important;margin-inline:auto!important}
+body.reader-focus:not(.immersive-reading) #main-grid #content-column{width:100%!important;max-width:none!important;margin:0!important}
+@media screen {
+#post-container[data-paper] .markdown-content{
+ font-size:var(--reader-size)!important;line-height:var(--reader-line)!important;font-family:var(--reader-font)!important;
+}
+#post-container[data-paper] .markdown-content :is(p,li,blockquote){font-size:inherit;line-height:var(--reader-line)!important}
+#post-container[data-paper="cream"]{--reader-paper:#fdfdfb;--reader-ink:#232a2a;--reader-accent:oklch(.46 .09 var(--hue));--reader-tint:oklch(.955 .017 var(--hue));color-scheme:light}
+#post-container[data-paper="green"]{--reader-paper:#e6f1e7;--reader-ink:#173d32;--reader-accent:#166b53;--reader-tint:#d2e8d8;color-scheme:light}
+#post-container[data-paper="night"]{--reader-paper:#191f2b;--reader-ink:#e4e9f3;--reader-accent:#91d9c8;--reader-tint:#2a3443;color-scheme:dark}
+#post-container[data-paper]:not([data-paper="theme"]){
+ background:var(--reader-paper)!important;color:var(--reader-ink);--primary:var(--reader-accent);--btn-content:var(--reader-accent);
+ --card-bg:var(--reader-paper);--btn-regular-bg:var(--reader-tint);--line-divider:color-mix(in srgb,var(--reader-ink) 15%,transparent);
+ --meta-divider:color-mix(in srgb,var(--reader-ink) 44%,transparent);--license-block-bg:color-mix(in srgb,var(--reader-ink) 4%,transparent);
+ --content-meta:color-mix(in srgb,var(--reader-ink) 82%,transparent);--deep-text:var(--reader-ink);--line-color:var(--line-divider);
+ --btn-plain-bg-active:color-mix(in srgb,var(--reader-paper) 95%,var(--reader-ink));--btn-plain-bg-hover:var(--reader-tint);
+ --card-bg-transparent:var(--reader-paper);--inline-code-bg:var(--reader-tint);--inline-code-color:var(--reader-accent);
+ --tw-prose-body:var(--reader-ink);--tw-prose-headings:var(--reader-ink);--tw-prose-bold:var(--reader-ink);--tw-prose-quotes:var(--reader-ink);
+ & :is(.markdown-content,.markdown-content :is(h1,h2,h3,h4,h5,h6,p,li,strong,blockquote),.article-title-block [data-pagefind-meta="title"],.post-actions h3){
+  color:var(--reader-ink)!important;
+ }
+ & :is(.article-stats,.article-stats [class*="text-black/"],.post-meta-root:not(.post-meta-cover) .text-50,.post-actions p,.license-container div){
+  color:var(--content-meta);
+ }
+ & .post-actions .text-white{color:var(--reader-paper)}
+ & .license-container > svg{color:color-mix(in srgb,var(--reader-ink) 5%,transparent)}
+}
+/* Keep link and table text legible without changing the theme's decorative accents. */
+html:not(.dark) #post-container :is(.markdown-content :is(a:not(.anchor,.no-styling),th,code:not(pre code)),.relations .map){
+ color:var(--reader-accent,oklch(.46 .09 var(--hue)));
+}
+body.reader-focus #post-container[data-paper]:not([data-paper="theme"]){box-shadow:none!important}
+}
+@media print{.yb-reader,body.reader-focus #navbar-wrapper{display:none!important}}
+/* The desktop banner already carries the title. Keep a semantic heading for
+   screen readers, mobile layouts, print and modes without the banner. */
+@media screen and (min-width:1024px) {
+ html[data-wallpaper-mode="banner"] body:not(.reader-focus, .immersive-reading):has(#banner-overlay-container .banner-post-title) .article-title-block {
+   position:absolute!important;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap;
+ }
+ html[data-wallpaper-mode="banner"] body.reader-focus #wallpaper-wrapper{display:none!important}
+ html[data-wallpaper-mode="banner"] body.reader-focus:not(.immersive-reading) .content-panel{--content-top:6rem!important}
+}
+#post-container .article-title-block [data-pagefind-meta=title]{text-wrap:balance}
+@media screen {
+ html:has(body:is(.reader-focus,.immersive-reading) #post-container[data-paper="cream"]){--page-bg:oklch(.96 .007 var(--hue))}
+ html:has(body:is(.reader-focus,.immersive-reading) #post-container[data-paper="green"]){--page-bg:#dae7de}
+ html:has(body:is(.reader-focus,.immersive-reading) #post-container[data-paper="night"]){--page-bg:#101621}
+ /* The translucent header sits over the paper backdrop. Scope the dark surface
+    to this reading view, leaving the saved site theme and dropdowns intact. */
+ body.reader-focus:has(#post-container:is([data-paper="green"],[data-paper="cream"])) #navbar > div {
+  background-color:color-mix(in srgb,var(--card-bg) 94%,transparent)!important;
+ }
+ body:is(.reader-focus,.immersive-reading):has(#post-container[data-paper="night"]) {
+  & #navbar > div {background-color:rgb(25 31 43 / 94%)!important}
+  & #navbar > div > .grid :is(.btn-plain,.btn-plain > .text-black,#search-bar svg,#search-input-desktop):not(.float-panel *) {
+   color:#e4e9f3;
+   --btn-plain-bg-hover:#2a3443;
+   --btn-plain-bg-active:#354558;
+  }
+  & #navbar #search-bar {background:#2a3443}
+  & #navbar #search-input-desktop::placeholder {color:#bdc8d9}
+  & :is(.floating-controls-container,.floating-btn,.qr-trigger) {
+   --card-bg:#191f2b;
+   --primary:#91d9c8;
+   --btn-content:#91d9c8;
+   --btn-regular-bg:#2a3443;
+   --line-divider:#ffffff26;
+  }
+ }
+ html:not(.dark) body.reader-focus:has(#post-container[data-paper="night"]) #navbar .navbar-logo{filter:invert(1)}
+}
+@media print{.article-title-block{display:block!important}}
+
+#post-container .markdown-content [data-passage]{scroll-margin-top:7rem}
+#post-container .markdown-content [data-passage]:target{
+ background:color-mix(in srgb,var(--primary) 11%,transparent);
+ border-radius:.25rem;box-shadow:-3px 0 0 var(--primary)
+}
+
+/* Keep article controls clear of the right edge of each line. */
+@media screen and (max-width: 1023px) {
+ html:has(#post-container) {
+  --reading-bar: calc(max(3.25rem, 48px) + env(safe-area-inset-bottom, 0px));
+  scroll-padding-bottom: var(--reading-bar);
+ }
+ #post-container .markdown-content > p:first-child:has(> em:only-child) {text-wrap: balance}
+ body:has(#post-container) #content-panel {
+  padding-bottom: var(--reading-bar);
+ }
+ body:has(#post-container) .floating-controls-container {
+  inset: auto 0 0;
+  box-sizing: border-box;
+  height: var(--reading-bar);
+  padding: 0 0 env(safe-area-inset-bottom, 0px);
+  flex-direction: row;
+  justify-content: center;
+  gap: clamp(.75rem, 6vw, 2.5rem);
+  align-items: center;
+  background: var(--card-bg);
+  border-top: 1px solid var(--line-divider);
+  pointer-events: auto;
+ }
+ body:has(#post-container) .floating-controls-container :is(.floating-btn, .qr-trigger) {
+  background: none;
+  backdrop-filter: none;
+  border: 0;
+  box-shadow: none;
+  color: var(--btn-content);
+  width: max(2.8rem, 44px);
+  height: max(2.8rem, 44px);
+ }
+ body:has(#post-container) .floating-controls-container :is(.floating-btn, .qr-trigger) svg {
+  font-size: 1.38rem;
+ }
+ body:has(#post-container) .floating-controls-container :is(.floating-btn, .qr-trigger):is(:active,.toggled) {
+  background-color: var(--btn-regular-bg);
+ }
+ body:has(#post-container) .floating-controls-container :is(.floating-btn.hide,#floating-toc-wrapper:has(.hide#floating-toc-btn)) {
+  display: none;
+ }
+ body:has(#post-container) #floating-toc-panel {
+  position: fixed;
+  bottom: calc(var(--reading-bar) + .45rem);
+  right: auto;
+  left: 50%;
+  translate: -50% 0;
+ }
+}
+@media screen and (min-width: 1024px) {
+ body.reader-focus #floating-toc-wrapper {display:none!important}
+ body.immersive-reading.immersive-toc-right.immersive-toc-open .floating-controls-container {
+  right: auto;
+  left: 1rem;
+ }
+ body.immersive-reading.immersive-toc-right.immersive-toc-open #main-grid {
+  padding-left: 5rem !important;
+ }
+ body.immersive-reading.immersive-toc-open:not(.immersive-toc-right) #main-grid {
+  padding-right: 5rem !important;
+ }
+}

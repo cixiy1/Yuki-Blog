@@ -1,0 +1,26 @@
+---
+import LabIcon from "@/components/labs/LabIcon.astro";
+import { labs } from "@/config/labsConfig";
+import KnowledgeLayout from "@/layouts/KnowledgeLayout.astro";
+---
+<KnowledgeLayout current="labs" title="在线实验室" description="在浏览器中回放神经网络实验，浏览三维校园，模拟机器人导航，比较最短路径算法。" wide>
+ <div class="catalog">
+  {labs.map(lab=><a href={"/labs/"+lab.id+"/"} class="section-line">
+   <LabIcon id={lab.id}/>
+   <div>
+    <p class="kicker">{lab.field}</p>
+    <h3>{lab.title}</h3>
+    <p class="lab-copy">{lab.intro}</p>
+   </div>
+   <span aria-hidden="true">↗</span>
+  </a>)}
+ </div>
+</KnowledgeLayout>
+<style>
+.catalog a{display:grid;grid-template-columns:minmax(7rem,10rem) minmax(0,1fr) auto;align-items:center;gap:1.6rem}
+.catalog a:hover h3{color:var(--action)}
+.catalog h3{margin:.1rem 0 .3rem;font-size:1.24rem}
+.lab-copy{line-height:1.72;font-size:.94rem;color:var(--prose)}
+.catalog span{font-size:1.3rem;color:var(--action)}
+@media(max-width:640px){.catalog a{grid-template-columns:5.5rem 1fr;align-items:start;gap:.8rem}.catalog h3{font-size:1.08rem}.lab-copy{margin-top:.7rem;margin-left:-6.3rem}.catalog span{display:none}}
+</style>

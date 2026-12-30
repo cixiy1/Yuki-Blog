@@ -295,9 +295,17 @@ el("filter").onchange = () => {
 	draw();
 };
 el("tick").oninput = curve;
-el("locate").onsubmit = (e) => {
-	e.preventDefault();
-	select(Number(el("unit").value));
+// The sandbox permits scripts only. No form submission or navigation is needed.
+function locateUnit() {
+	const unit = el("unit");
+	if (unit.reportValidity()) select(unit.valueAsNumber);
+}
+el("locate").onclick = locateUnit;
+el("unit").onkeydown = (event) => {
+	if (event.key === "Enter" && !event.isComposing) {
+		event.preventDefault();
+		locateUnit();
+	}
 };
 el("prev").onclick = () => select(id - 1);
 el("next").onclick = () => select(id + 1);

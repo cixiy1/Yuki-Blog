@@ -85,6 +85,7 @@ import { GithubCardComponent } from "./src/plugins/rehype-component-github-card.
 import { rehypeDiagramPanZoom } from "./src/plugins/rehype-diagram-panzoom.mjs";
 import rehypeEmailProtection from "./src/plugins/rehype-email-protection.mjs";
 import rehypeExternalLinks from "./src/plugins/rehype-external-links.mjs";
+import { rehypePassages } from "./src/plugins/rehype-passages.mjs";
 import rehypeFigure from "./src/plugins/rehype-figure.mjs";
 import rehypeImageReferrerPolicy from "./src/plugins/rehype-image-referrerpolicy.mjs";
 import rehypeMark from "./src/plugins/rehype-mark.mjs";
@@ -96,6 +97,7 @@ import { remarkImageGrid } from "./src/plugins/remark-image-grid.js";
 import { remarkMermaid } from "./src/plugins/remark-mermaid.js";
 import { remarkPlantuml } from "./src/plugins/remark-plantuml.js";
 import { remarkReadingTime } from "./src/plugins/remark-reading-time.mjs";
+import {remarkWidgets} from "./src/plugins/remark-widgets.mjs";
 import { remarkWikiLink } from "./src/plugins/remark-wiki-link.js";
 import { collectUsedFontCssVars } from "./src/utils/fontHelper";
 
@@ -287,6 +289,7 @@ export default defineConfig({
 				const authPaths = [
 					"/login",
 					"/me",
+					"/reader",
 					"/register",
 					"/forgot-password",
 					"/reset-password",
@@ -353,6 +356,7 @@ export default defineConfig({
 					: []),
 				remarkMath,
 				remarkReadingTime,
+				remarkWidgets,
 				remarkWikiLink,
 				remarkImageGrid,
 				remarkExcerpt,
@@ -372,6 +376,7 @@ export default defineConfig({
 				rehypeDiagramPanZoom,
 				rehypeMark,
 				rehypeFigure,
+				rehypePassages,
 				[
 					rehypeImageReferrerPolicy,
 					{ domains: siteConfig.imageOptimization?.noReferrerDomains || [] },

@@ -60,6 +60,8 @@ export interface OrgList {
 
 export interface OrgDetail {
 	org: {
+		can_review:boolean;
+		review_requested:boolean;
 		id: number;
 		slug: string;
 		name: string;

@@ -17,6 +17,7 @@ import { isAdmin } from "../lib/auth";
 import { go } from "../router";
 
 interface AdminComment {
+	revision: number;
 	id: number;
 	target: string;
 	parent_id: number | null;
@@ -105,9 +106,11 @@ async function setStatus(row: AdminComment, next: string): Promise<void> {
 	busyId.value = row.id;
 	errorText.value = "";
 	try {
-		await api.post(`/api/admin/comments/${row.id}/status`, { status: next });
+		await api.post(`/api/admin/comments/${row.id}/status`, { status: next, revision: row.revision });
+		window.dispatchEvent(new Event("moderation-change"));
 		if (status.value === "all") {
 			row.status = next;
+			row.revision += 1;
 		} else {
 			rows.value = rows.value.filter((item) => item.id !== row.id);
 			total.value = Math.max(0, total.value - 1);
@@ -125,6 +128,7 @@ async function remove(row: AdminComment): Promise<void> {
 	busyId.value = row.id;
 	try {
 		await api.delete(`/api/admin/comments/${row.id}`);
+		window.dispatchEvent(new Event("moderation-change"));
 		rows.value = rows.value.filter((item) => item.id !== row.id);
 		total.value = Math.max(0, total.value - 1);
 		note.value = "已删除。";

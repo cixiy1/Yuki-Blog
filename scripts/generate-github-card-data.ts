@@ -79,6 +79,10 @@ async function fetchRepositoryData(repo: string): Promise<GithubCardData> {
 }
 
 async function main() {
+	if (process.env.GITHUB_CARD_OFFLINE === "1") {
+		console.log("[GITHUB-CARD] Using the checked-in cache.");
+		return;
+	}
 	const existingCache = await readCache();
 	const repositories = await findRepositories();
 	const nextCache: GithubCardCache = {};

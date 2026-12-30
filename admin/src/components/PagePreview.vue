@@ -1,17 +1,45 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import AppIcon from "./AppIcon.vue";
 
-/**
- * 页面预览：把线上已发布的文章页塞进 iframe，按桌面 / 平板 / 手机三种宽度看效果。
- *
- * 为什么不在编辑器里渲染：MDX 里的 `<ClassSchedule />`、`<SiteStats />` 是 Astro 组件，
- * 要过一次构建才有 HTML。Vditor 的 markdown 预览只能把 `import …` 当正文段落，组件是空标签，
- * 看不到任何效果——这类文章只能看真实页面。
- */
-const props = defineProps<{ url: string; title?: string }>();
-const emit = defineEmits<{ close: [] }>();
+import { listWidgets, pageExample, previewContent, type WidgetRow } from "../lib/widget";
 
+const props = defineProps<{ url: string; title?: string; body: string; editable: boolean }>();
+const emit = defineEmits<{ close: []; apply: [body: string] }>();
+const live = ref(true);
+const text = ref(props.body);
+const srcdoc = ref("");
+const widgets = ref<WidgetRow[]>([]);
+const error = ref("");
+let timer: number | undefined;
+let revision = 0;
+function render() {
+	const current = ++revision;
+	window.clearTimeout(timer);
+	timer = window.setTimeout(async () => {
+		try {
+			const next = await previewContent(text.value, widgets.value);
+			if (current === revision) {
+				srcdoc.value = next;
+				error.value = "";
+			}
+		} catch {
+			if (current === revision) error.value = "页面数据格式不正确，请检查 JSON 和高度。";
+		}
+	}, 280);
+}
+function close() {
+	if (text.value !== props.body && !confirm("放弃预览中的修改？")) return;
+	emit("close");
+}
+function apply() {
+	emit("apply", text.value);
+	emit("close");
+}
+function toggle() {
+	live.value = !live.value;
+	if (!live.value) void probe();
+}
 type Device = "desktop" | "tablet" | "phone";
 
 const DEVICES: Array<{ key: Device; label: string; width: number }> = [
@@ -26,9 +54,7 @@ const frameKey = ref(0);
 const state = ref<"loading" | "ok" | "missing" | "error">("loading");
 const errorText = ref("");
 
-const width = computed(
-	() => DEVICES.find((item) => item.key === device.value)?.width ?? 1280,
-);
+const width = computed(() => DEVICES.find((item) => item.key === device.value)?.width ?? 1280);
 
 /** 先探一下地址存不存在：404 直接说「还没上线」，别把 404 页面当正文给别人看 */
 async function probe(): Promise<void> {
@@ -37,8 +63,7 @@ async function probe(): Promise<void> {
 	try {
 		let res = await fetch(props.url, { method: "HEAD", redirect: "follow" });
 		// 静态资源对 HEAD 一般没问题，个别中间层会回 405
-		if (res.status === 405)
-			res = await fetch(props.url, { redirect: "follow" });
+		if (res.status === 405) res = await fetch(props.url, { redirect: "follow" });
 		if (res.status === 404) {
 			state.value = "missing";
 			return;
@@ -57,21 +82,29 @@ async function probe(): Promise<void> {
 }
 
 function onKeydown(event: KeyboardEvent): void {
-	if (event.key === "Escape") emit("close");
+	if (event.key === "Escape") close();
 }
 
 onMounted(() => {
 	window.addEventListener("keydown", onKeydown);
-	void probe();
+	render();
+	void listWidgets()
+		.then((data) => {
+			widgets.value = data.items;
+			render();
+		})
+		.catch(() => undefined);
 });
+watch(text, render);
 
 onBeforeUnmount(() => {
+	window.clearTimeout(timer);
 	window.removeEventListener("keydown", onKeydown);
 });
 </script>
 
 <template>
-	<div class="pp-mask" @click.self="emit('close')">
+	<div class="pp-mask" @click.self="close()">
 		<div class="pp-dialog" role="dialog" aria-modal="true" aria-label="页面预览">
 			<header class="pp-head">
 				<div class="pp-devices" role="tablist" aria-label="预览宽度">
@@ -86,18 +119,24 @@ onBeforeUnmount(() => {
 						{{ item.label }}
 					</button>
 				</div>
-				<code class="pp-url">{{ url }}</code>
+				<button type="button" class="btn-ghost" :disabled="!url && live" @click="toggle">
+					{{ live ? "看线上版本" : "回到草稿" }}
+				</button>
+				<button type="button" class="btn-primary" v-if="live && editable" @click="apply">
+					应用修改
+				</button>
 				<div class="pp-actions">
 					<button
 						type="button"
 						class="pp-icon"
 						title="重新加载"
 						aria-label="重新加载"
-						@click="probe()"
+						@click="live ? render() : probe()"
 					>
 						<AppIcon name="refresh" :size="15" />
 					</button>
 					<a
+						v-if="!live"
 						class="pp-icon"
 						:href="url"
 						target="_blank"
@@ -107,26 +146,43 @@ onBeforeUnmount(() => {
 					>
 						<AppIcon name="external" :size="15" />
 					</a>
-					<button
-						type="button"
-						class="pp-icon"
-						title="关闭"
-						aria-label="关闭预览"
-						@click="emit('close')"
-					>
+					<button type="button" class="pp-icon" title="关闭" aria-label="关闭预览" @click="close()">
 						<AppIcon name="close" :size="15" />
 					</button>
 				</div>
 			</header>
 
 			<p class="pp-note">
-				显示的是线上已发布的版本，保存后约 1–2 分钟才会更新。
+				{{
+					live
+						? "隔离预览支持 Markdown、HTML 和 yuki-page。Astro 和 MDX 组件需构建后查看。"
+						: "当前为线上已发布页面。"
+				}}
+				<button class="btn-ghost" v-if="live && editable" @click="text += '\n\n' + pageExample()">
+					插入交互示例
+				</button>
+				<span role="alert" v-if="live && error">{{ error }}</span>
 			</p>
 
-			<div class="pp-stage">
+			<div class="pp-stage" :class="{ split: live }">
+				<textarea
+					v-if="live"
+					class="field pp-source"
+					v-model="text"
+					:readonly="!editable"
+					aria-label="草稿源码"
+					spellcheck="false"
+				/>
 				<div class="pp-frame" :style="{ width: `${width}px` }">
 					<iframe
-						v-if="state === 'ok'"
+						v-if="live"
+						:srcdoc="srcdoc"
+						sandbox="allow-scripts"
+						referrerpolicy="no-referrer"
+						title="草稿预览"
+					></iframe>
+					<iframe
+						v-else-if="state === 'ok'"
 						:key="frameKey"
 						:src="url"
 						:title="title || '页面预览'"
@@ -134,9 +190,7 @@ onBeforeUnmount(() => {
 					<div v-else-if="state === 'loading'" class="pp-empty">载入中…</div>
 					<div v-else-if="state === 'missing'" class="pp-empty">
 						<p class="pp-empty-title">线上还没有这个地址</p>
-						<p class="pp-empty-hint">
-							文章可能还没发布，或者刚改过 slug。保存后等构建跑完再看。
-						</p>
+						<p class="pp-empty-hint">文章可能还没发布，或者刚改过 slug。保存后等构建跑完再看。</p>
 					</div>
 					<div v-else class="pp-empty">
 						<p class="pp-empty-title">读取失败</p>
@@ -301,5 +355,38 @@ onBeforeUnmount(() => {
 	color: var(--fg-50);
 	font-size: 0.78rem;
 	line-height: 1.7;
+}
+.pp-stage.split {
+	display: grid;
+	grid-template-columns: minmax(14rem, 34%) minmax(0, 1fr);
+	gap: 0.75rem;
+	align-items: stretch;
+	justify-content: initial;
+}
+.pp-source {
+	resize: none;
+	min-height: 12rem;
+	font: 0.83rem/1.7 monospace;
+	background: var(--card-bg);
+}
+.pp-stage.split .pp-frame {
+	max-width: 100%;
+	height: 100%;
+	margin: auto;
+}
+.pp-note [role="alert"] {
+	color: #c74651;
+}
+@media (max-width: 840px) {
+	.pp-stage.split {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: 35% 65%;
+	}
+	.pp-head {
+		flex-wrap: wrap;
+	}
+	.pp-source {
+		min-height: 0;
+	}
 }
 </style>

@@ -1,17 +1,65 @@
-// 在 astro build 之后运行 Pagefind。
-// 之前直接在 package.json 里写 `pagefind --site dist`，在 Cloudflare Pages（产物在
-// dist/client）上会索引出 /client/... 的假路径，并且索引输出到 dist/pagefind，
-// 根本不会随站点部署 —— 线上搜索一直是 404。这里对准真正的站点根目录再跑，
-// 索引会输出到 <root>/pagefind，随站点一起上传。
-
 import { spawnSync } from "node:child_process";
+import {
+	copyFileSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { globSync } from "glob";
+import type { Corpus } from "../src/lib/discovery";
 import { resolveSiteRoot } from "./site-root";
 
-const siteRoot = resolveSiteRoot();
-
-const result = spawnSync("pagefind", ["--site", siteRoot], {
-	stdio: "inherit",
-	// Windows 下 .bin 里是 .cmd 包装，需要 shell 才能解析到
-	shell: process.platform === "win32",
-});
-process.exit(result.status ?? 1);
+// An ignored wrapper cannot reliably suppress a nested data-pagefind-body.
+// Give the indexer only permitted HTML, even if a future component adds a marker.
+const root = resolveSiteRoot();
+const read = (file: string) =>
+	JSON.parse(readFileSync(join(root, "api", file), "utf8"));
+const { documents }: Corpus = read("passages.json");
+const restricted = read("protected-posts.json").posts;
+const publicArticles = new Set(
+	documents
+		.filter((p) => !Object.hasOwn(restricted, p.slug))
+		.map((p) => p.slug),
+);
+const stage = mkdtempSync(join(tmpdir(), "yuki-search-"));
+const build = mkdtempSync(join(root, ".search-"));
+try {
+	for (const file of globSync("**/*.html", {
+		cwd: root,
+		ignore: ["admin/**", "me/**", "reader/**", "pagefind/**"],
+		posix: true,
+	})) {
+		if (file.startsWith("posts/")) {
+			const match = /^posts\/(.+)\/index\.html$/.exec(file);
+			if (!match || !publicArticles.has(decodeURIComponent(match[1]))) continue;
+		}
+		const from = join(root, file);
+		const html = readFileSync(from, "utf8");
+		if (
+			!html.includes("data-pagefind-body") ||
+			/<meta\b[^>]*\bnoindex\b/i.test(html)
+		)
+			continue;
+		const to = join(stage, file);
+		mkdirSync(dirname(to), { recursive: true });
+		copyFileSync(from, to);
+	}
+	const result = spawnSync(
+		"pagefind",
+		["--site", stage, "--output-path", build],
+		{ stdio: "inherit", shell: process.platform === "win32" },
+	);
+	if (result.status !== 0)
+		throw result.error ?? new Error("Pagefind build failed");
+	// Replace the whole bundle. Incremental runs must remove obsolete fragments.
+	const target = join(root, "pagefind");
+	rmSync(target, { recursive: true, force: true });
+	renameSync(build, target);
+} finally {
+	rmSync(stage, { recursive: true, force: true });
+	rmSync(build, { recursive: true, force: true });
+}

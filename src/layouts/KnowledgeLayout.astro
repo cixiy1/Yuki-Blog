@@ -1,0 +1,41 @@
+---
+import MainGridLayout from "@/layouts/MainGridLayout.astro";
+import "@/styles/pages/knowledge.css";
+
+interface Props {
+	title: string;
+	description?: string;
+	current: string;
+	wide?: boolean;
+}
+const { title, description, current, wide = false } = Astro.props;
+const personal = current.startsWith("me/");
+const links = personal
+	? [
+			["me", "个人中心"],
+			["reader", "阅读中心"],
+			["me/annotations", "批注与勘误"],
+			["me/subscriptions", "订阅中心"],
+			["me/year", "年度报告"],
+		]
+	: [
+			["garden", "数字花园"],
+			["research", "研究档案"],
+			["projects", "项目"],
+			["timeline", "时间轴"],
+			["labs", "实验室"],
+			["archive", "归档"],
+		];
+---
+<MainGridLayout {title} {description} pagefindIgnore={true}>
+ <slot name="head" slot="head"/>
+ <div class:list={["knowledge-view card-base",{wide}]} data-pagefind-ignore>
+  <header class="view-head">
+   <h2>{title}</h2>
+   <nav aria-label={personal?"个人功能":"文章与研究"}>
+    {links.map(([name,label])=><a href={'/'+name+'/'} data-no-swup={name==="reader"||undefined} aria-current={name===current?"page":undefined}>{label}</a>)}
+   </nav>
+  </header>
+  <slot/>
+ </div>
+</MainGridLayout>

@@ -21,6 +21,8 @@ interface CommentConfigPayload {
 }
 
 interface CommentItem {
+	pending: boolean;
+	revision: number;
 	id: number;
 	parent_id: number | null;
 	name: string;
@@ -65,10 +67,12 @@ const TOKEN_KEY = "yb.comment-tokens";
 const TOKEN_LIMIT = 200;
 
 interface StoredToken {
+	target?: string;
 	id: number;
 	token: string;
 }
 
+const tokenTargets = new Map<number, string>();
 let tokenCache: Map<number, string> | null = null;
 
 function readTokenStore(): StoredToken[] {
@@ -97,14 +101,21 @@ function readTokenStore(): StoredToken[] {
 
 function tokenMap(): Map<number, string> {
 	if (!tokenCache) {
-		tokenCache = new Map(readTokenStore().map((item) => [item.id, item.token]));
+		const stored = readTokenStore().slice(-TOKEN_LIMIT);
+		for (const item of stored)
+			if (item.target) tokenTargets.set(item.id, item.target);
+		tokenCache = new Map(stored.map((item) => [item.id, item.token]));
 	}
 	return tokenCache;
 }
 
 function persistTokens(): void {
 	if (!tokenCache) return;
-	const list = [...tokenCache.entries()].map(([id, token]) => ({ id, token }));
+	const list = [...tokenCache.entries()].map(([id, token]) => ({
+		id,
+		token,
+		target: tokenTargets.get(id),
+	}));
 	try {
 		localStorage.setItem(TOKEN_KEY, JSON.stringify(list));
 	} catch {
@@ -112,7 +123,8 @@ function persistTokens(): void {
 	}
 }
 
-function rememberGuestToken(id: number, token: string): void {
+function rememberGuestToken(id: number, token: string, target: string): void {
+	tokenTargets.set(id, target);
 	const map = tokenMap();
 	map.set(id, token);
 	// Map 按插入顺序遍历，超量时淘汰最老的
@@ -120,6 +132,7 @@ function rememberGuestToken(id: number, token: string): void {
 		const oldest = map.keys().next();
 		if (oldest.done) break;
 		map.delete(oldest.value);
+		tokenTargets.delete(oldest.value);
 	}
 	persistTokens();
 }
@@ -130,6 +143,7 @@ function guestTokenOf(id: number): string | null {
 
 function forgetGuestToken(id: number): void {
 	if (!tokenMap().delete(id)) return;
+	tokenTargets.delete(id);
 	persistTokens();
 }
 
@@ -180,6 +194,7 @@ function avatarNode(name: string, url: string | null): HTMLElement {
 
 function renderItem(item: CommentItem, depth: number): HTMLElement {
 	const wrap = el("li", "yb-c-item");
+	wrap.id = `comment-${item.id}`;
 	if (depth > 0) wrap.dataset.depth = String(Math.min(depth, 2));
 
 	const head = el("div", "yb-c-item-head");
@@ -191,6 +206,8 @@ function renderItem(item: CommentItem, depth: number): HTMLElement {
 	if (item.is_admin) nameRow.appendChild(el("span", "yb-c-badge", "站长"));
 	if (item.uid === null)
 		nameRow.appendChild(el("span", "yb-c-badge yb-c-badge-guest", "游客"));
+	if (item.pending)
+		nameRow.appendChild(el("span", "yb-c-badge", "待审核 · 仅自己可见"));
 	meta.appendChild(nameRow);
 
 	const time = el("time", "yb-c-time", relativeTime(item.created_at));
@@ -208,11 +225,17 @@ function renderItem(item: CommentItem, depth: number): HTMLElement {
 	replyBtn.type = "button";
 	replyBtn.dataset.replyId = String(item.id);
 	replyBtn.dataset.replyName = item.name;
-	actions.appendChild(replyBtn);
+	if (!item.pending) actions.appendChild(replyBtn);
 
 	// 登录本人的评论看 can_delete；游客评论看本浏览器有没有存过它的令牌
 	const mine = item.can_delete || guestTokenOf(item.id) !== null;
 	if (mine) {
+		if (item.uid === null) {
+			const edit = el("button", "yb-c-link", "编辑");
+			edit.type = "button";
+			edit.dataset.editId = String(item.id);
+			actions.appendChild(edit);
+		}
 		const del = el("button", "yb-c-link yb-c-danger", "删除");
 		del.type = "button";
 		del.dataset.deleteId = String(item.id);
@@ -266,6 +289,34 @@ function appendTree(
 	}
 }
 
+async function readThread(target: string): Promise<CommentPayload> {
+	const response = await fetch(`${API}?target=${encodeURIComponent(target)}`, {
+		headers: { accept: "application/json" },
+	});
+	if (!response.ok) throw new Error("读取失败");
+	const thread = (await response.json()) as CommentPayload;
+	const proofs = [...tokenMap()].filter(
+		([id]) => !tokenTargets.has(id) || tokenTargets.get(id) === target,
+	);
+	if (thread.config.enabled && proofs.length) {
+		try {
+			const mine = await fetch(`${API}/mine`, {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ target, proofs }),
+			});
+			if (mine.ok) {
+				const { items } = (await mine.json()) as { items: CommentItem[] };
+				const ids = new Set(thread.items.map((item) => item.id));
+				thread.items.push(...items.filter((item) => !ids.has(item.id)));
+			}
+		} catch {
+			/* 私有状态暂时不可读时，公开评论仍可浏览。 */
+		}
+	}
+	return thread;
+}
+
 export async function mountCommentSection(root: HTMLElement): Promise<void> {
 	const queryKey = root.dataset.targetQuery;
 	let target = root.dataset.target ?? "";
@@ -279,12 +330,7 @@ export async function mountCommentSection(root: HTMLElement): Promise<void> {
 
 	let payload: CommentPayload;
 	try {
-		const response = await fetch(
-			`${API}?target=${encodeURIComponent(target)}`,
-			{ headers: { accept: "application/json" } },
-		);
-		if (!response.ok) throw new Error(`HTTP ${response.status}`);
-		payload = (await response.json()) as CommentPayload;
+		payload = await readThread(target);
 	} catch {
 		root.replaceChildren(el("div", "yb-c-error", "评论加载失败，刷新试试"));
 		return;
@@ -381,7 +427,7 @@ export async function mountCommentSection(root: HTMLElement): Promise<void> {
 		: el(
 				"p",
 				"yb-c-hint yb-c-guest-note",
-				"游客评论发出后不可修改；删除权只留在这台浏览器，换设备或清缓存就找不回来了。",
+				"游客可在本浏览器查看待审评论、编辑和删除。清除浏览器数据后将失去这些权限。",
 			);
 
 	pane.appendChild(identity);
@@ -479,12 +525,8 @@ export async function mountCommentSection(root: HTMLElement): Promise<void> {
 	);
 
 	const reload = async (): Promise<void> => {
-		const response = await fetch(
-			`${API}?target=${encodeURIComponent(target)}`,
-			{ headers: { accept: "application/json" } },
-		);
-		if (!response.ok) return;
-		const next = (await response.json()) as CommentPayload;
+		const next = await readThread(target);
+		payload = next;
 		title.textContent = `${next.total} 条评论`;
 		paintList(next.items);
 	};
@@ -560,7 +602,7 @@ export async function mountCommentSection(root: HTMLElement): Promise<void> {
 
 				// 令牌只在这一个响应里给一次，先存下来再干别的
 				if (data.guest_token && typeof data.id === "number") {
-					rememberGuestToken(data.id, data.guest_token);
+					rememberGuestToken(data.id, data.guest_token, target);
 				}
 
 				if (editor) editor.clear();
@@ -572,6 +614,7 @@ export async function mountCommentSection(root: HTMLElement): Promise<void> {
 					await reload();
 				} else {
 					say(data.message ?? "已提交，等站长看一眼就会显示", "info");
+					await reload();
 				}
 			} catch {
 				say("网络不太好，稍后再试", "error");
@@ -585,10 +628,69 @@ export async function mountCommentSection(root: HTMLElement): Promise<void> {
 
 	list.addEventListener("click", (event) => {
 		const node = (event.target as HTMLElement).closest<HTMLElement>(
-			"[data-reply-id], [data-delete-id]",
+			"[data-reply-id], [data-delete-id], [data-edit-id]",
 		);
 		if (!node) return;
 
+		if (node.dataset.editId) {
+			const item = payload.items.find(
+				(row) => row.id === Number(node.dataset.editId),
+			);
+			const actions = node.closest<HTMLElement>(".yb-c-actions");
+			if (!item || !actions) return;
+			const token = guestTokenOf(item.id);
+			if (!token) return;
+			const edit = el("form", "yb-c-edit");
+			const input = el("textarea", "yb-c-fallback");
+			input.setAttribute("aria-label", "编辑评论");
+			input.value = item.body_md;
+			input.rows = 4;
+			const message = el(
+				"small",
+				"yb-c-hint",
+				state.config.requireApproval ? "保存后需要重新审核。" : "",
+			);
+			message.setAttribute("role", "status");
+			const cancel = el("button", "yb-c-link", "取消");
+			cancel.type = "button";
+			const save = el("button", "yb-c-submit", "保存修改");
+			save.type = "submit";
+			edit.append(input, message, cancel, save);
+			actions.replaceWith(edit);
+			input.focus();
+			cancel.onclick = () => edit.replaceWith(actions);
+			edit.onsubmit = async (e) => {
+				e.preventDefault();
+				if (save.disabled) return;
+				save.disabled = cancel.disabled = true;
+				try {
+					const res = await fetch(`${API}/${item.id}`, {
+						method: "PATCH",
+						headers: {
+							"content-type": "application/json",
+							"x-comment-token": token,
+						},
+						body: JSON.stringify({
+							body: input.value,
+							revision: item.revision,
+						}),
+					});
+					if (!res.ok) {
+						message.textContent =
+							((await res.json()) as { message?: string }).message ??
+							"修改失败";
+						return;
+					}
+					message.textContent = "已保存";
+					await reload();
+				} catch {
+					message.textContent = "网络异常，请刷新确认。";
+				} finally {
+					save.disabled = cancel.disabled = false;
+				}
+			};
+			return;
+		}
 		const replyId = node.dataset.replyId;
 		if (replyId) {
 			setReply({
@@ -622,6 +724,8 @@ export async function mountCommentSection(root: HTMLElement): Promise<void> {
 	});
 
 	root.replaceChildren(head, form, list);
+	if (/^#comment-\d+$/.test(location.hash))
+		root.querySelector(location.hash)?.scrollIntoView();
 }
 
 /**

@@ -181,6 +181,7 @@ export interface RepoPostDetail {
 }
 
 export interface RepoPostPatch {
+	base_sha: string;
 	slug: string;
 	/** 用户改过的地址；留空表示沿用原 slug */
 	nextSlug: string;

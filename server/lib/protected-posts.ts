@@ -23,31 +23,36 @@ interface Payload {
 	posts: Record<string, ProtectedPost>;
 }
 
-/** 同一实例内缓存 60 秒：重新部署后最多一分钟生效 */
-const TTL_MS = 60_000;
-
-let cached: { at: number; data: Map<string, ProtectedPost> } | null = null;
-
-/** 清单很小，转成 Map 比每次遍历对象快，也让调用方少判空 */
+/** 读取失败和空名单含义不同。缺少权限数据时禁止直接返回静态文章。 */
 export async function readProtectedPosts(
 	assets: AssetsFetcher,
-): Promise<Map<string, ProtectedPost>> {
-	if (cached && Date.now() - cached.at < TTL_MS) return cached.data;
-
+): Promise<Map<string, ProtectedPost> | null> {
 	try {
 		const res = await assets.fetch(
 			new URL("https://assets.local/api/protected-posts.json"),
 		);
-		if (!res.ok) return cached?.data ?? new Map();
+		if (!res.ok) return null;
 		const payload = (await res.json()) as Payload;
-		const data = new Map(Object.entries(payload.posts ?? {}));
-		cached = { at: Date.now(), data };
+		if (
+			!payload.posts ||
+			typeof payload.posts !== "object" ||
+			Array.isArray(payload.posts)
+		)
+			return null;
+		const data = new Map(Object.entries(payload.posts));
+		for (const guard of data.values()) {
+			if (
+				!guard ||
+				!["users", "login"].includes(guard.visibility) ||
+				!Array.isArray(guard.accounts) ||
+				!Array.isArray(guard.uids) ||
+				(guard.orgs !== undefined && !Array.isArray(guard.orgs))
+			)
+				return null;
+		}
 		return data;
 	} catch {
-		// 构建产物缺失（本地还没 build）时当作没有受限文章。
-		// 这里选择「放行」而不是「全挡」：否则本地开发时所有文章都 404，没法调试。
-		// 生产环境这个文件一定存在，因为它由同一次构建产出。
-		return cached?.data ?? new Map();
+		return null;
 	}
 }
 

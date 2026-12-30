@@ -1,18 +1,16 @@
 ---
 import type { GetStaticPaths } from "astro";
-import { Icon } from "astro-icon/components";
 import { researchTopics } from "@/config/researchConfig";
-import MainGridLayout from "@/layouts/MainGridLayout.astro";
+import { researchRecords } from "@/config/researchRecords";
+import KnowledgeLayout from "@/layouts/KnowledgeLayout.astro";
+import { publicContent } from "@/lib/public-content";
 import { getSortedPostsList } from "@/utils/content-utils";
 import { formatDateToYYYYMMDD } from "@/utils/date-utils";
 import { getPostUrlBySlug, url } from "@/utils/url-utils";
 
 export const getStaticPaths = (async () => {
-	const posts = (await getSortedPostsList())
-		.filter(
-			({ data }) =>
-				!data.password && !data.draft && data.visibility === "public",
-		)
+	const all = (await getSortedPostsList())
+		.filter(({ data }) => publicContent(data))
 		.map((post) => ({
 			...post,
 			group: researchTopics.find(({ tags }) =>
@@ -24,96 +22,78 @@ export const getStaticPaths = (async () => {
 		params: { topic: topic?.slug },
 		props: {
 			topic,
-			posts: topic ? posts.filter((post) => post.group === topic) : posts,
+			posts: topic ? all.filter((post) => post.group === topic) : all,
 		},
 	}));
 }) satisfies GetStaticPaths;
-
 const { topic, posts } = Astro.props;
-const title = topic?.title ?? "研究专题";
+const title = topic?.title ?? "研究档案";
 const description =
-	topic?.description ??
-	"按研究方向阅读 CTM、四足机器人控制与具身智能的实验记录和技术分析。";
+	topic?.description ?? "按研究课题查阅问题、方法、实验记录和仍待验证的结论。";
+const available = new Map(posts.map((post) => [post.id, post.data.title]));
+const record = topic ? researchRecords[topic.slug] : null;
+const rows = record?.notes.filter(([, , source]) => available.has(source));
+const materials = record?.materials.filter(([, , source]) =>
+	available.has(source),
+);
 ---
-
-<MainGridLayout title={title} description={description}>
-  <section class="card-base mb-4 px-5 py-5 md:px-8 md:py-7">
-    <nav aria-label="研究专题" class="topics text-90">
-      <a aria-current={!topic ? "page" : undefined} href={url("/research/")}>全部</a>
-      {researchTopics.map(({ slug, label }) => (
-        <a aria-current={topic?.slug === slug ? "page" : undefined} href={url(`/research/${slug}/`)}>{label}</a>
-      ))}
-    </nav>
-    <h2 class="text-2xl font-bold mt-5 mb-2 text-90">{title}</h2>
-    <p class="text-75 leading-relaxed">{description}</p>
-  </section>
-  <section class="card-base px-5 md:px-8 mb-4" aria-label="专题文章">
-    {posts.map(({ id, data, group }) => (
-      <a class="entry" href={getPostUrlBySlug(id)}>
-        <div class="flex gap-3 items-center text-sm text-(--content-meta)">
-          <time datetime={data.published.toISOString()}>{formatDateToYYYYMMDD(data.published)}</time>
-          {!topic && <span class="text-(--btn-content)">{group?.label}</span>}
-        </div>
-        <h3 class="font-bold text-xl my-2 text-90">{data.title}</h3>
-        {data.description && <p class="text-75 leading-relaxed">{data.description}</p>}
-        <Icon name="material-symbols:arrow-forward-rounded" class="arrow" aria-hidden="true" />
-      </a>
-    ))}
-    {posts.length === 0 && <p class="py-6 text-75">此专题暂时没有公开文章。</p>}
-  </section>
-</MainGridLayout>
-
+<KnowledgeLayout {title} {description} current="research">
+ <nav class="topics actions" aria-label="研究专题">
+  <a class="soft-btn" aria-current={!topic ? "page" : undefined} href={url("/research/")}>全部</a>
+  {researchTopics.map(({slug,label})=><a class="soft-btn" aria-current={topic?.slug===slug?"page":undefined} href={url(`/research/${slug}/`)}>{label}</a>)}
+ </nav>
+ {topic?<>
+  <p class="intro">{description}</p>
+  {rows?.length?<section class="record section-line">
+   <h3>研究记录</h3>
+   <dl>{rows.map(([field,value,source,anchor])=>
+    <div class="item">
+     <dt>{field}</dt>
+     <dd>{value} <a class="text-link meta" title={available.get(source)} aria-label={`查阅${field}的出处，${available.get(source)}`} href={getPostUrlBySlug(source)+"#"+encodeURIComponent(anchor)}>原文 ↗</a></dd>
+    </div>)}
+   </dl>
+   {materials&&materials.length>0&&<>
+    <h4>研究材料</h4>
+    <div class="materials">{materials.map(([name,href])=><a class="text-link" href={href} data-no-swup target={href.startsWith("http")?"_blank":undefined} rel="noopener">{name} ↗</a>)}</div>
+   </>}
+  </section>:null}
+ </>:<div class="catalog">
+  {researchTopics.map(group=>{
+    const items=posts.filter(post=>post.group?.slug===group.slug);
+    return <a class="section-line" href={url(`/research/${group.slug}/`)}>
+     <div class="kicker">{group.label} · {items.length} 篇</div>
+     <h3>{group.title} <span aria-hidden="true">↗</span></h3>
+     <p>{group.description}</p>
+    </a>
+  })}
+ </div>}
+ <section aria-label="专题文章" class="section-line">
+  <h3>{topic?"研究进展":"全部研究记录"}</h3>
+  {posts.map(({id,data,group})=>(
+    <a class="entry" href={getPostUrlBySlug(id)}>
+      <span class="meta"><time datetime={data.published.toISOString()}>{formatDateToYYYYMMDD(data.published)}</time> {!topic&&<span>{group?.label}</span>}</span>
+      <span class="entry-name">{data.title}</span>
+    </a>
+  ))}
+  {!posts.length&&<p class="meta">此专题暂时没有公开文章。</p>}
+ </section>
+</KnowledgeLayout>
 <style>
-  .topics {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .38rem;
-  }
-
-  .topics a {
-    padding: .55rem .72rem;
-    border-radius: .7rem;
-    font-size: .94rem;
-    font-weight: 600;
-  }
-
-  .topics [aria-current], .topics a:hover, .topics a:focus-visible {
-    color: var(--btn-content);
-    background: var(--btn-regular-bg);
-  }
-
-  .entry {
-    display: block;
-    position: relative;
-    padding: 1.5rem 2.1rem 1.5rem 0;
-    overflow-wrap: anywhere;
-  }
-
-  .entry + .entry {
-    border-top: 1px solid var(--line-divider);
-  }
-
-  .entry:hover h3, .entry:focus-visible h3 {
-    color: var(--btn-content);
-  }
-
-  .entry :global(.arrow) {
-    position: absolute;
-    top: 50%;
-    right: 0;
-    font-size: 1.4rem;
-    color: var(--btn-content);
-    transform: translateY(-50%);
-  }
-
-  @media (max-width: 480px) {
-    .topics a {
-      padding: .64rem .55rem;
-      font-size: .95rem;
-    }
-
-    .entry {
-      padding-right: 1.55rem;
-    }
-  }
+.topics{margin-bottom:1.65rem}
+.topics a[aria-current=page]{color:var(--action);font-weight:650;background:var(--btn-regular-bg)}
+.catalog a,.entry{display:block}
+.catalog h3{margin:.28rem 0 .4rem}
+.catalog h3 span{font-size:1rem;color:var(--action)}
+.catalog a:hover h3,.entry:hover .entry-name{color:var(--action)}
+.catalog p,.item{font-size:.96rem}
+.record h3,.record h4{margin-bottom:.9rem}
+.record h4{margin-top:1.4rem}
+.item{display:grid;grid-template-columns:5.6rem 1fr;gap:1rem;margin:.88rem 0}
+.item dt{color:var(--ink);font-weight:600}
+.item a{white-space:nowrap}
+.materials{display:flex;flex-wrap:wrap;font-size:.9rem;gap:.5rem 1.3rem}
+.entry{display:grid;grid-template-columns:10.8rem 1fr;align-items:baseline;gap:1.1rem;border-bottom:1px dashed var(--line-divider);padding:.95rem 0}
+.entry .meta{display:flex;flex-wrap:wrap;gap:.1rem .6rem}
+.entry-name{color:var(--ink);font-weight:580}
+@media(max-width:600px){.entry,.item{grid-template-columns:1fr;gap:.3rem}.item{margin:1.05rem 0}}
 </style>

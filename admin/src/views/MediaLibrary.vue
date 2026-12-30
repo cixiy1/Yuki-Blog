@@ -15,6 +15,7 @@ import PageHeader from "../components/PageHeader.vue";
 import { isAdmin } from "../lib/auth";
 import {
 	deleteMediaFile,
+	forgetLink,registerLink,
 	formatBytes,
 	listMedia,
 	type MediaFile,
@@ -30,7 +31,7 @@ const loading = ref(false);
 const refreshing = ref(false);
 const error = ref("");
 const query = ref("");
-const origin = ref<"all" | "public" | "content">("all");
+const origin = ref<"all" | MediaFile["origin"]>("all");
 
 const busy = ref(false);
 const note = ref("");
@@ -46,10 +47,40 @@ const copied = ref("");
 /** 详情里的大图打不开：刚上传的图要等构建，这个状态是正常的 */
 const previewBroken = ref(false);
 
+const width=ref<number | "">("");
+const height=ref<number | "">("");
+const adding=ref(false);
+const linkUrl=ref("");
+async function addLink(){
+	busy.value=true;
+	uploadError.value="";
+	try{
+		const entry=await registerLink(linkUrl.value.trim());
+		files.value=[entry,...files.value.filter(item=>item.path!==entry.path)];
+		adding.value=false;
+		origin.value="external";
+		query.value="";
+		linkUrl.value="";
+		width.value=height.value="";
+	}catch(err){uploadError.value=err instanceof Error?err.message:"登记失败";}
+	finally{busy.value=false;}
+}
+async function removeLink(){
+	const file=detail.value;
+	if(!file?.id||!confirm("移除外链记录？文章中使用的地址会保留。"))return;
+	try{
+		await forgetLink(file.id);
+		files.value=files.value.filter(item=>item.path!==file.path);
+		detailed(null);
+	}catch(err){uploadError.value=err instanceof Error?err.message:"移除失败";}
+}
+
 const visible = computed(() => {
 	const term = query.value.trim().toLowerCase();
 	return files.value.filter((file) => {
 		if (origin.value !== "all" && file.origin !== origin.value) return false;
+		if(width.value && (file.width??0)<width.value)return false;
+		if(height.value && (file.height??0)<height.value)return false;
 		if (!term) return true;
 		return (
 			file.name.toLowerCase().includes(term) ||
@@ -101,7 +132,9 @@ async function doUpload(list: FileList | File[]): Promise<void> {
 		const result = await uploadMediaFiles(batch);
 		const added = [...result.created, ...result.reused];
 		if (added.length > 0) {
-			files.value = [...added, ...files.value];
+			files.value = [...added, ...files.value.filter(old => !added.some(item=>item.path===old.path))];
+			origin.value = "all";
+			query.value = "";
 			detailed(added[0] ?? null);
 		}
 		const parts: string[] = [];
@@ -228,10 +261,11 @@ onBeforeUnmount(() => {
 	<div class="media-page">
 		<PageHeader
 			title="媒体库"
-			desc="仓库里的图片资源，编辑器插图、封面图、头像都从这里挑；上传的图落在 public/assets/uploads。"
+			desc="管理仓库图片、个人上传和外链。外链只保存地址并统计选用次数。"
 		>
 			<template #actions>
-				<button
+				<button type="button" class="btn-regular" @click="adding=!adding">登记外链</button>
+				<button v-if="isAdmin"
 					type="button"
 					class="btn-ghost"
 					:disabled="refreshing"
@@ -261,13 +295,21 @@ onBeforeUnmount(() => {
 			</template>
 		</PageHeader>
 
+		<form v-if="adding" class="toolbar" @submit.prevent="addLink">
+			<input type="url" class="field search" v-model="linkUrl" placeholder="https://… 图片地址" required />
+			<button class="btn-primary" :disabled="busy">登记并选用</button>
+		</form>
 		<div class="toolbar">
 			<input v-model="query" class="field search" placeholder="搜索文件名或路径" />
 			<select v-model="origin" class="field filter">
 				<option value="all">全部来源</option>
 				<option value="public">站点静态</option>
 				<option value="content">文章内嵌</option>
+							<option value="blob">个人图片</option>
+							<option value="external">外链</option>
 			</select>
+			<input v-model.number="width" class="field filter" min="1" type="number" placeholder="最小宽度" aria-label="最小宽度" />
+			<input v-model.number="height" class="field filter" min="1" type="number" placeholder="最小高度" aria-label="最小高度" />
 			<span v-if="!loading" class="count">
 				{{ visible.length }} / {{ files.length }} 个文件 · {{ formatBytes(totalBytes) }}
 				<span v-if="generatedText">
@@ -313,7 +355,7 @@ onBeforeUnmount(() => {
 
 				<div class="dt-body">
 					<div class="dt-preview">
-						<img :src="detail.url" :alt="detail.name" @error="previewBroken = true" />
+						<img referrerpolicy="no-referrer" :src="detail.url" :alt="detail.name" @error="previewBroken = true" />
 						<span v-if="previewBroken && detail.pending" class="dt-pending">
 							刚提交进仓库，构建完成后才能打开（约 1–2 分钟）
 						</span>
@@ -323,8 +365,12 @@ onBeforeUnmount(() => {
 						<dd><code>{{ detail.path }}</code></dd>
 						<dt>引用写法</dt>
 						<dd><code>{{ detail.ref }}</code></dd>
-						<dt>大小</dt>
-						<dd>{{ formatBytes(detail.bytes) }} · {{ detail.ext }}</dd>
+						<dt>信息</dt>
+						<dd v-if="detail.origin==='external'">外链 · 已选用 {{detail.uses}} 次</dd>
+						<dd v-else>{{ formatBytes(detail.bytes) }} · {{ detail.ext }}
+							<span v-if="detail.width"> · {{detail.width}} × {{detail.height}}</span>
+						</dd>
+						<template v-if="detail.origin==='public'||detail.origin==='content'">
 						<dt>用它的文章</dt>
 						<dd>
 							<span v-if="!usedByDetail.length" class="dt-muted">
@@ -336,6 +382,7 @@ onBeforeUnmount(() => {
 								</span>
 							</template>
 						</dd>
+						</template>
 					</dl>
 				</div>
 
@@ -356,7 +403,8 @@ onBeforeUnmount(() => {
 						>
 							复制地址
 						</button>
-						<template v-if="isAdmin">
+						<button v-if="detail.origin==='external'" class="btn-ghost danger" @click="removeLink">移除外链</button>
+						<template v-if="isAdmin && (detail.origin==='public'||detail.origin==='content')">
 							<input
 								ref="replaceInput"
 								type="file"

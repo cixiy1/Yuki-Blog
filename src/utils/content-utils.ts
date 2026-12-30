@@ -4,6 +4,7 @@ import { i18n } from "@i18n/translation";
 import { getCategoryUrl } from "@utils/url-utils";
 import { orgList } from "@/config/orgConfig";
 import { type SeriesMeta, seriesMetaFor } from "@/config/seriesConfig";
+import { publicContent } from "@/lib/public-content";
 
 /**
  * 这篇文章能不能出现在列表类页面里。
@@ -278,9 +279,9 @@ export async function getRelatedPosts(
 	currentPost: CollectionEntry<"posts">,
 	maxCount = 5,
 ): Promise<PostForList[]> {
-	const allPosts = await getCollection<"posts">("posts", ({ data }) => {
-		return import.meta.env.PROD ? data.draft !== true : true;
-	});
+	const allPosts = await getCollection<"posts">("posts", ({ data }) =>
+		publicContent(data),
+	);
 
 	// 排除自身和加密文章
 	const candidates = allPosts.filter(

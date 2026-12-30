@@ -8,6 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { slug } from "github-slugger";
 import matter from "gray-matter";
+import { publicContent } from "../lib/public-content";
 import { getApiUrlList, processCoverImageSync } from "../utils/image-utils";
 
 const POSTS_DIR = fileURLToPath(new URL("../content/posts/", import.meta.url));
@@ -104,7 +105,7 @@ function readMetaFile(filePath) {
 		return null;
 	}
 
-	const meta = { filePath, data };
+	const meta = publicContent(data) ? { filePath, data } : null;
 	frontmatterCache.set(filePath, { mtimeMs: stats.mtimeMs, meta });
 	return meta;
 }
@@ -126,6 +127,7 @@ function collectPostMetas() {
 
 		for (const entry of entries) {
 			const fullPath = path.join(dir, entry.name);
+			if (entry.name.startsWith("_")) continue;
 			if (entry.isDirectory()) {
 				stack.push(fullPath);
 				continue;
@@ -181,6 +183,7 @@ function findMetaByBaseName(metas, target) {
 }
 
 function readPostMeta(contentPath) {
+	if (contentPath.split("/").some((name) => name.startsWith("_"))) return null;
 	const metas = collectPostMetas();
 
 	// 1. frontmatter slug —— 它就是 Astro 的 entry.id，优先级最高
@@ -458,6 +461,8 @@ function createWikiLink(value) {
 	}
 
 	const meta = parsed.contentPath ? readPostMeta(parsed.contentPath) : null;
+	if (parsed.contentPath && !meta)
+		return createText(parsed.alias || "未公开或不存在的文章");
 	const title =
 		typeof meta?.data.title === "string" && meta.data.title
 			? meta.data.title

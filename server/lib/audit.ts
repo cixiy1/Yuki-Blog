@@ -42,19 +42,40 @@ export type AuditAction =
 	| "admin.secrets.write"
 	| "admin.mail.save"
 	| "admin.mail.test"
+	| "org.review"
 	| "review.approve"
 	| "review.note"
 	| "review.body"
 	| "review.reject"
 	| "review.withdraw"
 	| "media.upload"
+	| "media.link"
+	| "media.unlink"
 	| "media.delete"
 	| "media.replace"
+	| "library.share"
+	| "library.revoke"
+	| "library.delete"
+	| "library.restore"
+	| "library.file"
+	| "post.version.restore"
+	| "post.repo.edit"
+	| "post.collab.respond"
+	| "post.collab.unsync"
 	| "post.collab.invite"
 	| "post.collab.revoke"
 	| "series.update"
 	| "page.update"
+	| "widget.save"
+	| "widget.archive"
+	| "widget.review"
+	| "collection.save"
+	| "collection.delete"
+	| "annotation.review"
+	| "annotation.create"
+	| "annotation.delete"
 	| "comment.create"
+	| "comment.edit"
 	| "comment.delete"
 	| "comment.review"
 	| "admin.comments.config";
@@ -70,6 +91,11 @@ const DETAIL_KEYS = new Set([
 	"status",
 	"cleared",
 	"version",
+	"commit",
+	"sync",
+	"generation",
+	"accept",
+	"id",
 	// 用户管理的补充字段：改了哪个字段、是不是重置密码、新建出来的 uid
 	"field",
 	"reset",

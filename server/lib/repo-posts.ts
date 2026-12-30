@@ -63,12 +63,13 @@ function fromBase64(text: string): string {
 export async function readRepoFile(
 	path: string,
 	token: string,
+	ref: string = BRANCH,
 ): Promise<RepoFile> {
 	if (!isPostPath(path))
 		return { ok: false, status: 400, message: "路径不合法" };
 
 	const res = await fetch(
-		`${API}/repos/${REPO}/contents/${path}?ref=${encodeURIComponent(BRANCH)}`,
+		`${API}/repos/${REPO}/contents/${path.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(ref)}`,
 		{ headers: headers(token) },
 	);
 	if (!res.ok) {

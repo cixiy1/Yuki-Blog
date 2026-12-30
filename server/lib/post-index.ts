@@ -23,63 +23,38 @@ export interface RepoPost {
 	cover: string;
 	sourceLink: string;
 	author: string;
+	byline?: string;
 	repoPath: string;
 	/** 只有受限文章的快照带这个字段；公开那份里一律是 undefined，按 public 处理 */
 	visibility?: string;
+	locked?: boolean;
 }
 
-/** 同一实例内缓存 60 秒：文章列表点开就看，没必要每次读一遍静态资源 */
-const TTL_MS = 60_000;
-
-let cached: { at: number; data: RepoPost[] } | null = null;
-
+/** Use this deployment's snapshots only. An old allow-list may outlive a withdrawal. */
+async function readSnapshot(
+	assets: AssetsFetcher,
+	file: string,
+): Promise<RepoPost[]> {
+	try {
+		const res = await assets.fetch(
+			new URL(`https://assets.local/api/${file}.json`),
+		);
+		if (!res.ok) return [];
+		const result = await res.json();
+		return Array.isArray(result) ? result : [];
+	} catch {
+		return [];
+	}
+}
 export async function readRepoPosts(
 	assets: AssetsFetcher,
 ): Promise<RepoPost[]> {
-	if (cached && Date.now() - cached.at < TTL_MS) return cached.data;
-
-	try {
-		const res = await assets.fetch(
-			new URL("https://assets.local/api/post-index.json"),
-		);
-		if (!res.ok) return cached?.data ?? [];
-		const data = (await res.json()) as RepoPost[];
-		cached = { at: Date.now(), data };
-		return data;
-	} catch {
-		// 构建产物缺失（比如本地还没 build）时当作没有仓库文章，不要让列表整个 500
-		return cached?.data ?? [];
-	}
-}
-
-/** 测试用：清掉缓存 */
-export function resetRepoPostCache(): void {
-	cached = null;
-	hidden = null;
-}
-
-/**
- * 受限文章的元数据（visibility 不是 public）。
- *
- * 单独一份快照：公开的 `/api/post-index.json` 里没有它们（谁都能下载那份文件），
- * 而作者还得能在后台找到并编辑。缓存策略与上面一致。
- */
-let hidden: { at: number; data: RepoPost[] } | null = null;
-
-async function readHiddenRepoPosts(assets: AssetsFetcher): Promise<RepoPost[]> {
-	if (hidden && Date.now() - hidden.at < TTL_MS) return hidden.data;
-
-	try {
-		const res = await assets.fetch(
-			new URL("https://assets.local/api/protected-post-meta.json"),
-		);
-		if (!res.ok) return hidden?.data ?? [];
-		const data = (await res.json()) as RepoPost[];
-		hidden = { at: Date.now(), data };
-		return data;
-	} catch {
-		return hidden?.data ?? [];
-	}
+	return (await readSnapshot(assets, "post-index")).filter(
+		(p) =>
+			p &&
+			typeof p.slug === "string" &&
+			(p.visibility ?? "public") === "public",
+	);
 }
 
 /**
@@ -92,19 +67,33 @@ async function readHiddenRepoPosts(assets: AssetsFetcher): Promise<RepoPost[]> {
 export async function readRepoPostsFor(
 	assets: AssetsFetcher,
 	user: SessionUser | null,
+	db?: D1Database,
 ): Promise<RepoPost[]> {
-	const base = await readRepoPosts(assets);
-	if (!user) return base;
-
-	const [guards, extra] = await Promise.all([
+	const [published, guards] = await Promise.all([
+		readRepoPosts(assets),
 		readProtectedPosts(assets),
-		readHiddenRepoPosts(assets),
 	]);
-	if (guards.size === 0 || extra.length === 0) return base;
+	if (!guards) return [];
+	const base = published.filter((p) => !guards.has(p.slug));
+	if (user?.status !== "active" || !guards.size) return base;
+	const extra = await readSnapshot(assets, "protected-post-meta");
+	if (!extra.length) return base;
 
+	const orgs = new Set<string>();
+	if (db && extra.some((p) => guards.get(p.slug)?.orgs?.length)) {
+		const mine = await db
+			.prepare(
+				"SELECT o.slug FROM orgs o JOIN org_members m ON m.org_id=o.id WHERE m.uid=?1 AND o.status='active'",
+			)
+			.bind(user.uid)
+			.all<{ slug: string }>();
+		for (const { slug } of mine.results ?? []) orgs.add(slug);
+	}
 	const readable = extra.filter((post) => {
 		const guard = guards.get(post.slug);
-		return guard ? canReadPost(user, guard) : true;
+		return guard
+			? canReadPost(user, guard) || guard.orgs?.some((slug) => orgs.has(slug))
+			: false;
 	});
 	return readable.length > 0 ? [...base, ...readable] : base;
 }

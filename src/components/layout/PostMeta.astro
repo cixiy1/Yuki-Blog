@@ -21,6 +21,7 @@ export interface Props {
 	isHome?: boolean;
 	className?: string;
 	id?: string;
+	commentTarget?: string;
 	showPublished?: boolean;
 	showCategory?: boolean;
 	showTags?: boolean;
@@ -51,6 +52,7 @@ const {
 	isHome,
 	className = "",
 	id,
+	commentTarget,
 	showPublished = true,
 	showCategory = true,
 	showTags = true,
@@ -318,6 +320,17 @@ const visibleTags =
   }
 
   {
+    commentConfig.type === "self-hosted" && commentTarget && (
+      <a class="flex items-center" data-comment-count={commentTarget} style="visibility:hidden" href={`/posts/${commentTarget}/#post-comments`}>
+        <div class="meta-icon">
+          <Icon name="material-symbols:chat-bubble-outline-rounded" class="text-xl" />
+        </div>
+        <span class="text-50 text-sm font-medium" style="min-width:3ch;font-variant-numeric:tabular-nums"></span>
+      </a>
+    )
+  }
+
+  {
     password && (
       <div class="flex items-center">
         <div class="meta-icon">
@@ -387,3 +400,10 @@ const visibleTags =
     }
   }
 </style>
+
+<script>
+	import { updateCommentCounts } from "@/lib/comment-counts";
+	document.addEventListener("swup:contentReplaced", updateCommentCounts);
+	document.addEventListener("astro:page-load", updateCommentCounts);
+	updateCommentCounts();
+</script>

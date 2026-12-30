@@ -2,6 +2,7 @@ import { type Context, Hono } from "hono";
 import { writeAudit } from "../lib/audit";
 import { encryptPassword } from "../lib/password";
 import { readPostViews } from "../lib/post-views";
+import { reviewAccess, reviewWhere } from "../lib/review-access";
 import { notifyApproved } from "../lib/review-notify";
 import { findByAccount, findByEmail, randomUid } from "../lib/users";
 import {
@@ -734,17 +735,21 @@ interface QueueRow {
 const QUEUE_MAX_NOTE = 200;
 
 /** 待审稿件。作者名取不到时退回登录名，别让队列里出现空白的「作者」 */
-admin.get("/review/queue", requireRole("reviewer"), async (c) => {
+admin.get("/review/queue", reviewAccess, async (c) => {
+	const user = c.get("user");
+	if (!user) return c.json({ error: "unauthorized" }, 401);
 	const rows = await c.env.DB.prepare(
 		`SELECT p.id, p.uid, p.slug, p.title, p.summary, p.submitted_at, p.updated_at,
 		        length(coalesce(p.body, '')) AS body_len,
 		        u.display_name, u.account
 		   FROM posts p
 		   LEFT JOIN users u ON u.uid = p.uid
-		  WHERE p.status = 'pending'
+		  WHERE p.status = 'pending' AND ${reviewWhere(user)}
 		  ORDER BY p.submitted_at ASC, p.id ASC
 		  LIMIT 100`,
-	).all<QueueRow>();
+	)
+		.bind(user.uid)
+		.all<QueueRow>();
 
 	return c.json({
 		posts: (rows.results ?? []).map((row) => ({
@@ -757,9 +762,9 @@ admin.get("/review/queue", requireRole("reviewer"), async (c) => {
 /**
  * 单篇待审稿的全文。审核不能只看标题和摘要——队列里那点字判断不了
  * 有没有抄袭、有没有写错、有没有夹带私货，所以这里把正文与元数据一起给前端。
- * 范围放宽到 reviewer 可读任何一条投稿（含已处理的），方便回看。
+ * 按角色、稿件状态、组织关系与利益冲突限制访问。
  */
-admin.get("/review/:id", requireRole("reviewer"), async (c) => {
+admin.get("/review/:id", reviewAccess, async (c) => {
 	const id = Number(c.req.param("id"));
 	if (!Number.isInteger(id) || id <= 0) {
 		return c.json({ error: "bad_request", message: "id 非法" }, 400);
@@ -789,7 +794,8 @@ admin.get("/review/:id", requireRole("reviewer"), async (c) => {
 			author: author?.display_name || author?.account || `uid ${row.uid}`,
 			author_account: author?.account ?? "",
 			author_avatar: author?.avatar_url ?? null,
-			author_email: author?.email ?? "",
+			author_email:
+				c.get("user")?.role === "admin" ? (author?.email ?? "") : "",
 			notes: await listNotes(c.env.DB, id),
 		},
 	});
@@ -806,7 +812,7 @@ const REVIEW_BODY_MAX = 200_000;
  */
 admin.post(
 	"/review/:id/body",
-	requireRole("reviewer"),
+	reviewAccess,
 	requireJsonBody,
 	sameOriginGuard,
 	async (c) => {
@@ -915,7 +921,7 @@ async function listNotes(
 /** 划一段原文 + 写一句建议 */
 admin.post(
 	"/review/:id/notes",
-	requireRole("reviewer"),
+	reviewAccess,
 	requireJsonBody,
 	sameOriginGuard,
 	async (c) => {
@@ -989,7 +995,7 @@ admin.post(
 /** 删批注：本人或管理员，删错了不用重开一稿 */
 admin.delete(
 	"/review/:id/notes/:noteId",
-	requireRole("reviewer"),
+	reviewAccess,
 	sameOriginGuard,
 	async (c) => {
 		const me = c.get("user");
@@ -1033,120 +1039,115 @@ admin.delete(
  * 可以带一句备注回给作者（`{ note }`），会随「已通过」邮件发到作者邮箱。
  * 请求体允许为空——老的管理端和命令行调用不发 body，不能因此 415。
  */
-admin.post(
-	"/review/:id/approve",
-	requireRole("reviewer"),
-	sameOriginGuard,
-	async (c) => {
-		const me = c.get("user");
-		if (!me) return c.json({ error: "unauthorized" }, 401);
+admin.post("/review/:id/approve", reviewAccess, sameOriginGuard, async (c) => {
+	const me = c.get("user");
+	if (!me) return c.json({ error: "unauthorized" }, 401);
 
-		const id = Number(c.req.param("id"));
-		if (!Number.isInteger(id) || id <= 0) {
-			return c.json({ error: "bad_request", message: "id 非法" }, 400);
-		}
+	const id = Number(c.req.param("id"));
+	if (!Number.isInteger(id) || id <= 0) {
+		return c.json({ error: "bad_request", message: "id 非法" }, 400);
+	}
 
-		const payload = await readJson(c);
-		const note =
-			typeof payload?.note === "string"
-				? payload.note.trim().slice(0, QUEUE_MAX_NOTE)
-				: "";
+	const payload = await readJson(c);
+	const note =
+		typeof payload?.note === "string"
+			? payload.note.trim().slice(0, QUEUE_MAX_NOTE)
+			: "";
 
-		const row = await c.env.DB.prepare("SELECT * FROM posts WHERE id = ?1")
-			.bind(id)
-			.first<PostRow>();
-		if (!row) {
-			return c.json({ error: "not_found", message: "这篇不见了" }, 404);
-		}
-		if (row.status !== "pending") {
-			return c.json(
-				{ error: "not_pending", message: "这篇已经不在待审里了，刷新看看" },
-				409,
-			);
-		}
-		if (row.title.trim().length === 0) {
-			return c.json({ error: "invalid_title", message: "标题是空的" }, 400);
-		}
-		if ((row.body ?? "").trim().length === 0) {
-			return c.json({ error: "empty_body", message: "正文是空的" }, 400);
-		}
-		if (!isValidSlug(row.slug)) {
-			return c.json(
-				{ error: "invalid_slug", message: "文章地址不合法，先让作者改" },
-				400,
-			);
-		}
+	const row = await c.env.DB.prepare("SELECT * FROM posts WHERE id = ?1")
+		.bind(id)
+		.first<PostRow>();
+	if (!row) {
+		return c.json({ error: "not_found", message: "这篇不见了" }, 404);
+	}
+	if (row.status !== "pending") {
+		return c.json(
+			{ error: "not_pending", message: "这篇已经不在待审里了，刷新看看" },
+			409,
+		);
+	}
+	if (row.title.trim().length === 0) {
+		return c.json({ error: "invalid_title", message: "标题是空的" }, 400);
+	}
+	if ((row.body ?? "").trim().length === 0) {
+		return c.json({ error: "empty_body", message: "正文是空的" }, 400);
+	}
+	if (!isValidSlug(row.slug)) {
+		return c.json(
+			{ error: "invalid_slug", message: "文章地址不合法，先让作者改" },
+			400,
+		);
+	}
 
-		const written = await publishRowToRepo(c, row, "feat(post): 发布");
-		if (!written.ok) {
-			return c.json(written.body, written.status as 400);
-		}
+	const written = await publishRowToRepo(c, row, "feat(post): 发布");
+	if (!written.ok) {
+		return c.json(written.body, written.status as 400);
+	}
 
-		const updated = await c.env.DB.prepare(
-			`UPDATE posts
+	const updated = await c.env.DB.prepare(
+		`UPDATE posts
 			    SET status = 'published', repo_path = ?1,
 			        published_at = datetime('now'), reviewed_at = datetime('now'),
 			        review_note = NULL, review_body = NULL, review_body_at = NULL,
 			        review_body_by = NULL, updated_at = datetime('now')
 			  WHERE id = ?2 AND status = 'pending'
 			 RETURNING *`,
-		)
-			.bind(written.path, id)
-			.first<PostRow>();
-		if (!updated) {
-			return c.json(
-				{ error: "conflict", message: "状态刚被改过，刷新再看" },
-				409,
-			);
-		}
-
-		await writeAudit(c.env.DB, {
-			actorUid: me.uid,
-			action: "review.approve",
-			target: row.slug,
-			detail: { id, uid: row.uid, ...(note ? { note } : {}) },
-		});
-
-		// 稿子已经发出去，留在稿子上的批注没有意义了，作者不该在已发布文章里看到它们
-		await c.env.DB.prepare("DELETE FROM post_notes WHERE post_id = ?1")
-			.bind(id)
-			.run();
-
-		// 备注写进库会被误当成「退回理由」，它只走邮件和审计；这里只想拿到收件地址
-		const author = await c.env.DB.prepare(
-			"SELECT email FROM users WHERE uid = ?1",
-		)
-			.bind(row.uid)
-			.first<{ email: string | null }>();
-		const mailedTo = (author?.email ?? "").trim();
-
-		// 发信可能要一两秒，不该拖住审核员点完按钮的反馈
-		const task = notifyApproved(
-			c.env,
-			{ title: row.title, slug: row.slug },
-			note,
-			mailedTo,
-			originOf(c),
+	)
+		.bind(written.path, id)
+		.first<PostRow>();
+	if (!updated) {
+		return c.json(
+			{ error: "conflict", message: "状态刚被改过，刷新再看" },
+			409,
 		);
-		try {
-			c.executionCtx.waitUntil(task);
-		} catch {
-			void task;
-		}
+	}
 
-		return c.json({
-			post: { id, slug: row.slug, status: "published" },
-			repoPath: written.path,
-			building: true,
-			mailedTo: mailedTo || null,
-		});
-	},
-);
+	await writeAudit(c.env.DB, {
+		actorUid: me.uid,
+		action: "review.approve",
+		target: row.slug,
+		detail: { id, uid: row.uid, ...(note ? { note } : {}) },
+	});
+
+	// 稿子已经发出去，留在稿子上的批注没有意义了，作者不该在已发布文章里看到它们
+	await c.env.DB.prepare("DELETE FROM post_notes WHERE post_id = ?1")
+		.bind(id)
+		.run();
+
+	// 备注写进库会被误当成「退回理由」，它只走邮件和审计；这里只想拿到收件地址
+	const author = await c.env.DB.prepare(
+		"SELECT email FROM users WHERE uid = ?1",
+	)
+		.bind(row.uid)
+		.first<{ email: string | null }>();
+	const mailedTo = (author?.email ?? "").trim();
+
+	// 发信可能要一两秒，不该拖住审核员点完按钮的反馈
+	const task = notifyApproved(
+		c.env,
+		{ title: row.title, slug: row.slug },
+		note,
+		mailedTo,
+		originOf(c),
+	);
+	try {
+		c.executionCtx.waitUntil(task);
+	} catch {
+		void task;
+	}
+
+	return c.json({
+		post: { id, slug: row.slug, status: "published" },
+		repoPath: written.path,
+		building: true,
+		mailedTo: mailedTo || null,
+	});
+});
 
 /** 退回：必须写理由，作者在「我的文章」里能看到 */
 admin.post(
 	"/review/:id/reject",
-	requireRole("reviewer"),
+	reviewAccess,
 	requireJsonBody,
 	sameOriginGuard,
 	async (c) => {

@@ -140,15 +140,27 @@ importers:
       marked:
         specifier: ^18.0.12
         version: 18.0.12
+      mdast-util-from-markdown:
+        specifier: 2.0.3
+        version: 2.0.3(supports-color@10.2.2)
+      mdast-util-gfm:
+        specifier: 3.1.0
+        version: 3.1.0(supports-color@10.2.2)
       mdast-util-to-string:
         specifier: ^4.0.0
         version: 4.0.0
+      micromark-extension-gfm:
+        specifier: 3.0.0
+        version: 3.0.0
       pagefind:
         specifier: ^1.5.2
         version: 1.5.2
       pako:
         specifier: ^3.0.1
         version: 3.0.1
+      parse5:
+        specifier: 7.3.0
+        version: 7.3.0
       qrcode:
         specifier: ^1.5.4
         version: 1.5.4
@@ -218,6 +230,9 @@ importers:
       wrangler:
         specifier: ^4.127.1
         version: 4.127.1
+      yaml:
+        specifier: 2.9.0
+        version: 2.9.0
     devDependencies:
       '@astrojs/ts-plugin':
         specifier: ^1.10.11
@@ -246,6 +261,9 @@ importers:
       pinyin-pro:
         specifier: ^3.29.3
         version: 3.29.3
+      playwright-core:
+        specifier: 1.64.1
+        version: 1.64.1
       postcss-import:
         specifier: ^16.1.1
         version: 16.2.0(postcss@8.5.26)
@@ -261,6 +279,9 @@ importers:
 
   admin:
     dependencies:
+      diff:
+        specifier: 9.0.0
+        version: 9.0.0
       mind-elixir:
         specifier: 5.15.1
         version: 5.15.1
@@ -3814,6 +3835,7 @@ packages:
   glob@13.0.6:
     resolution: {integrity: sha512-Wjlyrolmm8uDpm/ogGyXZXb1Z+Ca2B8NbJwqBVg0axK9GbBeoS7yGV6vjXnYdGm6X53iehEuxxbyiKp8QmN4Vw==}
     engines: {node: 18 || 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   glob@7.2.3:
     resolution: {integrity: sha512-nFR0zLpU2YCaRxwoCJvL6UvCH2JFyFVIvwTLsIf21AuHlMskA1hhTdk+LlYJtOlYt9v6dvszD2BGRqBL+iQK9Q==}
@@ -4957,6 +4979,11 @@ packages:
   pkg-dir@4.2.0:
     resolution: {integrity: sha512-HRDzbaKjC+AOWVXxAU/x54COGeIv9eb+6CkDSQoNTt4XyWoIJvuPsXizxu/Fr23EiekbtZwmh1IcIG/l/a10GQ==}
     engines: {node: '>=8'}
+
+  playwright-core@1.64.1:
+    resolution: {integrity: sha512-BC4s8y6SEVA6Q1rSxZTto8hI1KUI3xXlHGZgvGqP4IqPdI/a6FX9H29IDNz7vKo9l21b6LfYosScPL6M3xxyDQ==}
+    engines: {node: '>=20'}
+    hasBin: true
 
   pngjs@5.0.0:
     resolution: {integrity: sha512-40QW5YalBNfQo5yRYmiw7Yz6TKKVr3h6970B2YE+3fQpsWcrbj1PzJgxeJ19DRQjhMbKPIuMY8rFaXc8moolVw==}
@@ -11764,6 +11791,8 @@ snapshots:
   pkg-dir@4.2.0:
     dependencies:
       find-up: 4.1.0
+
+  playwright-core@1.64.1: {}
 
   pngjs@5.0.0: {}
 

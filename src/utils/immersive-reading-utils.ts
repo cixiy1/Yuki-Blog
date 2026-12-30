@@ -234,7 +234,9 @@ export function initImmersiveReading(): void {
 
 		// Esc 退出沉浸阅读
 		window.addEventListener("keydown", (e) => {
-			if (e.key === "Escape") exitImmersiveReading();
+			if (e.key !== "Escape" || !IR.isImmersive || e.defaultPrevented) return;
+			e.preventDefault();
+			exitImmersiveReading();
 		});
 
 		// 密码解密后重建沉浸目录

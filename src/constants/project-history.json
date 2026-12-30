@@ -1,0 +1,791 @@
+{
+	"Lixixy/EduSync": [
+		{
+			"date": "2025-04-13",
+			"time": 1744527578000,
+			"title": "a",
+			"href": "https://github.com/Lixixy/EduSync/commit/9495ccd967e9d7885c68fff872e50fb24bd9c155",
+			"kind": "log"
+		},
+		{
+			"date": "2025-03-18",
+			"time": 1742276953000,
+			"title": "manager: 最终最终的v1.1更新",
+			"href": "https://github.com/Lixixy/EduSync/commit/3bea76bd7f44fa9da3de91f770c39d6f0adba724",
+			"kind": "log"
+		},
+		{
+			"date": "2025-03-16",
+			"time": 1742115797000,
+			"title": "manager: 最终最终的v1.1更新",
+			"href": "https://github.com/Lixixy/EduSync/commit/47f3710b48d74910ca3c164b1fcf58e735f27a9a",
+			"kind": "log"
+		},
+		{
+			"date": "2025-03-16",
+			"time": 1742115797000,
+			"title": "v1.1",
+			"href": "https://github.com/Lixixy/EduSync/releases/tag/v1.1",
+			"kind": "release"
+		},
+		{
+			"date": "2025-03-16",
+			"time": 1742112137000,
+			"title": "feat(client): 增加系统托盘通知功能",
+			"href": "https://github.com/Lixixy/EduSync/commit/c106d8894c5de7324ba99a00d024b467cab50b43",
+			"kind": "log"
+		},
+		{
+			"date": "2025-03-16",
+			"time": 1742106167000,
+			"title": "合并拉取请求 #8",
+			"href": "https://github.com/Lixixy/EduSync/commit/596a4de316046f81a3cf8d96f44475ea0f8a1752",
+			"kind": "log"
+		},
+		{
+			"date": "2025-03-16",
+			"time": 1742103755000,
+			"title": "re_client v1.1",
+			"href": "https://github.com/Lixixy/EduSync/commit/f6e54fb3718108571d5265fb586a8923cad8c83e",
+			"kind": "log"
+		},
+		{
+			"date": "2025-03-16",
+			"time": 1742099443000,
+			"title": "修复bug",
+			"href": "https://github.com/Lixixy/EduSync/commit/7ba47a891d558a4dca5a7d1178c50c07774397b7",
+			"kind": "log"
+		},
+		{
+			"date": "2025-03-15",
+			"time": 1742031139000,
+			"title": "a",
+			"href": "https://github.com/Lixixy/EduSync/commit/1676b607eca0561dcb5349f6bc65a13a54cf6e20",
+			"kind": "log"
+		},
+		{
+			"date": "2025-03-15",
+			"time": 1742030836000,
+			"title": "完善备注名系统",
+			"href": "https://github.com/Lixixy/EduSync/commit/7cb250e56ef18abb8812aee3ea6f4c82dc4b99d1",
+			"kind": "log"
+		},
+		{
+			"date": "2025-03-09",
+			"time": 1741491512000,
+			"title": "todo: ui入口暂存",
+			"href": "https://github.com/Lixixy/EduSync/commit/f95e67da94162b3190b7df90383962d53cc23986",
+			"kind": "log"
+		},
+		{
+			"date": "2025-03-02",
+			"time": 1740888768000,
+			"title": "refactor(client): 重构客户端核心功能",
+			"href": "https://github.com/Lixixy/EduSync/commit/dd35aa21ed6a0b8c8f6880c4158257785880ee46",
+			"kind": "log"
+		},
+		{
+			"date": "2025-02-10",
+			"time": 1739190225000,
+			"title": "发送指令",
+			"href": "https://github.com/Lixixy/EduSync/commit/812957f4ed3877e023da246444b781e1f18e55fe",
+			"kind": "log"
+		},
+		{
+			"date": "2025-02-08",
+			"time": 1739011953000,
+			"title": "服务器修复完毕回退代理",
+			"href": "https://github.com/Lixixy/EduSync/commit/b21a5545cea2481503730b9118666b7df670a3b9",
+			"kind": "log"
+		},
+		{
+			"date": "2025-02-07",
+			"time": 1738937796000,
+			"title": "refactor(config): 更新关机和重启命令",
+			"href": "https://github.com/Lixixy/EduSync/commit/07744d1df8dca027e63e4b5e69d633cd5416b20e",
+			"kind": "log"
+		},
+		{
+			"date": "2025-02-07",
+			"time": 1738933577000,
+			"title": "修改代理",
+			"href": "https://github.com/Lixixy/EduSync/commit/5717d34dcd9ac93466535567408b121859915e36",
+			"kind": "log"
+		},
+		{
+			"date": "2024-10-05",
+			"time": 1728059846000,
+			"title": "v1.0.0",
+			"href": "https://github.com/Lixixy/EduSync/releases/tag/v1.0.0",
+			"kind": "release"
+		},
+		{
+			"date": "2024-08-23",
+			"time": 1724390635000,
+			"title": "v0.1.0-beta",
+			"href": "https://github.com/Lixixy/EduSync/releases/tag/v0.1.0-beta",
+			"kind": "release"
+		}
+	],
+	"cixiy1/DaoAn-MedIntel": [
+		{
+			"date": "2026-12-10",
+			"time": 1796904125000,
+			"title": "feat: 开源稻安智医完整工程（服务端 + Flutter 多端 + 安全防护 + 文档）",
+			"href": "https://github.com/cixiy1/DaoAn-MedIntel/commit/8b0984de5da45723233f5c16011295ef1367aaab",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-07",
+			"time": 1793983627000,
+			"title": "docs: 按真实实现重写两份提交文档，附生成脚本与配图",
+			"href": "https://github.com/cixiy1/DaoAn-MedIntel/commit/5b392aca4d2d52f1e3fd5d978de1799280869e45",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-07",
+			"time": 1793983621000,
+			"title": "fix(guard): 注入检测返回命中原文，安全用例改成可重放脚本",
+			"href": "https://github.com/cixiy1/DaoAn-MedIntel/commit/f38f1fe312867838fb6ee66694b7e38d95e541af",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-06",
+			"time": 1793953708000,
+			"title": "docs: 补齐工程文档体系，README 增加文档索引",
+			"href": "https://github.com/cixiy1/DaoAn-MedIntel/commit/7057342df27865b445594e55f530a5db06bbccca",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-06",
+			"time": 1793953703000,
+			"title": "fix: 参赛组别由本科组更正为高职组",
+			"href": "https://github.com/cixiy1/DaoAn-MedIntel/commit/9a0b1b7532aa48059381552f769904405ec55de6",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-06",
+			"time": 1793953090000,
+			"title": "docs: 补程序入口说明、模块分层与真机验证结论",
+			"href": "https://github.com/cixiy1/DaoAn-MedIntel/commit/09560fe86b524564d43de94b889c4da6de44fa6b",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-06",
+			"time": 1793953086000,
+			"title": "feat(deploy): 树莓派服务模板、环境变量与桌面图标",
+			"href": "https://github.com/cixiy1/DaoAn-MedIntel/commit/4c097c0fd013b6cbd96161022ba74ed0f410dd39",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-06",
+			"time": 1793953086000,
+			"title": "test: 补 29 项全链路自测与调焦工具",
+			"href": "https://github.com/cixiy1/DaoAn-MedIntel/commit/05fd2cc07748fec64a0bae24f647d12eb2a9aa46",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-06",
+			"time": 1793953082000,
+			"title": "feat(camera): 接入 MIPI CSI-2 双目摄像头并自动识别",
+			"href": "https://github.com/cixiy1/DaoAn-MedIntel/commit/94903c10770526f519ab6fd73669746100c12286",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-06",
+			"time": 1793953082000,
+			"title": "feat(entry): 新增 main.py 统一入口，支持窗口/无窗口/kiosk/自检",
+			"href": "https://github.com/cixiy1/DaoAn-MedIntel/commit/6d25ae6fca942b89bf2a493d423a880d10da52a1",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-06",
+			"time": 1793953078000,
+			"title": "feat(knowledge): 本地知识库词面检索",
+			"href": "https://github.com/cixiy1/DaoAn-MedIntel/commit/5f2383f9e4505910a5a4d4f2b692b9fac1db6c09",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-06",
+			"time": 1793953078000,
+			"title": "feat(store): SQLite 三表与审计字段扩展",
+			"href": "https://github.com/cixiy1/DaoAn-MedIntel/commit/c4032acecb1775201c13838116c64af365fe40ff",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-06",
+			"time": 1793953073000,
+			"title": "feat(llm): 云端主备降级与灰区 VLM 复核",
+			"href": "https://github.com/cixiy1/DaoAn-MedIntel/commit/cc6a970213edcef8af8efcad1c502d4985eb8dd5",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-06",
+			"time": 1793953073000,
+			"title": "feat(security): JWT 鉴权、分档限流与上传元数据剥离",
+			"href": "https://github.com/cixiy1/DaoAn-MedIntel/commit/ba270de11661bb491688a7d16c7e16b5c4469df2",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-06",
+			"time": 1793953070000,
+			"title": "feat(vision): 用可解释基线替换固定 mock，ONNX 权重放进去即接管",
+			"href": "https://github.com/cixiy1/DaoAn-MedIntel/commit/4f87664f4343016df5833ba720ef2638c4df3cc7",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-06",
+			"time": 1793953063000,
+			"title": "feat(backend): 拆出容器与接口层，装配五个模块",
+			"href": "https://github.com/cixiy1/DaoAn-MedIntel/commit/0e06a9c53f9664f6cf526386bace39b5911ce590",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-06",
+			"time": 1793953058000,
+			"title": "chore: 忽略 IDE 配置目录与本地运行数据",
+			"href": "https://github.com/cixiy1/DaoAn-MedIntel/commit/00f024e77adf141b3d42fa7c7d02a745581ce564",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-04",
+			"time": 1793775521000,
+			"title": "docs: 新增 TODO.md 梳理剩余工作(模型对接/数据层/安全专项/测试指标/真机验证)",
+			"href": "https://github.com/cixiy1/DaoAn-MedIntel/commit/915e21057b37a9e988657e8a9c3ace9f8a8f0d79",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-04",
+			"time": 1793775379000,
+			"title": "feat: 前端默认走真实后端(/api), mock改由VITE_USE_MOCK控制; 修复baseURL双重/api; demo加载…",
+			"href": "https://github.com/cixiy1/DaoAn-MedIntel/commit/2ed22ae3bb73f946e9daab1fcdf9da3691be58ef",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-04",
+			"time": 1793774825000,
+			"title": "feat: 树莓派(arm64)部署——FastAPI后端托管前端dist+SPA fallback+mock接口, start.sh/s…",
+			"href": "https://github.com/cixiy1/DaoAn-MedIntel/commit/01073a5315f7b5f713b4f621e90188070a7fad2c",
+			"kind": "log"
+		}
+	],
+	"cixiy1/Fatfish-Study-Platform": [
+		{
+			"date": "2026-10-21",
+			"time": 1792580736000,
+			"title": "feat: 方向访谈支持多题型题目，出题过程改为流式逐字显示",
+			"href": "https://github.com/cixiy1/Fatfish-Study-Platform/commit/947c3a2114d69628711c905815761c3b6ffbc73b",
+			"kind": "log"
+		},
+		{
+			"date": "2026-10-21",
+			"time": 1792553324000,
+			"title": "feat: 能力测评支持多题型交互（单选/多选/填空/表单/自评/开放题）",
+			"href": "https://github.com/cixiy1/Fatfish-Study-Platform/commit/490655c94c2f99ffb016d74415341ac42d82e540",
+			"kind": "log"
+		},
+		{
+			"date": "2026-10-21",
+			"time": 1792551786000,
+			"title": "feat: 今日学习改为打分调度，不再取第一个未完成关卡",
+			"href": "https://github.com/cixiy1/Fatfish-Study-Platform/commit/c5916cdb534c780ee2fa192b69dcf06393cda7d6",
+			"kind": "log"
+		},
+		{
+			"date": "2026-10-21",
+			"time": 1792551201000,
+			"title": "fix: 进度条统一为步长（determinate），不再循环跑动画",
+			"href": "https://github.com/cixiy1/Fatfish-Study-Platform/commit/c12df144bb1a5fcbf21aa08bfd6a7aa1795866e3",
+			"kind": "log"
+		},
+		{
+			"date": "2026-10-21",
+			"time": 1792550875000,
+			"title": "style: 恢复墨迹进度条与条目扫光，仅去掉笔尖",
+			"href": "https://github.com/cixiy1/Fatfish-Study-Platform/commit/9f5c99a22f6250a9d6b856e08d8779957ae7891b",
+			"kind": "log"
+		},
+		{
+			"date": "2026-10-21",
+			"time": 1792550599000,
+			"title": "style: 生成态恢复朴素动效，分析态改用大脑图标",
+			"href": "https://github.com/cixiy1/Fatfish-Study-Platform/commit/e3cc5b4db3848461514acb5238a2ded2d499f908",
+			"kind": "log"
+		},
+		{
+			"date": "2026-10-21",
+			"time": 1792548810000,
+			"title": "feat: 学习节点引用来源 + 图谱演进同步路线；能力测评随学习方向切换",
+			"href": "https://github.com/cixiy1/Fatfish-Study-Platform/commit/864cc326103ccff962a36cd26a2a64b7f3a9092c",
+			"kind": "log"
+		},
+		{
+			"date": "2026-10-20",
+			"time": 1792506753000,
+			"title": "feat: 全链路大模型流式化 + 掌握度闭环 + 修复跨方向课程资源串味",
+			"href": "https://github.com/cixiy1/Fatfish-Study-Platform/commit/99f53d7f0ca84c96cfb8d572ff59882ad26b65ca",
+			"kind": "log"
+		},
+		{
+			"date": "2026-10-20",
+			"time": 1792485230000,
+			"title": "feat: 能力测评动态出题+流式渲染，修复UI对齐",
+			"href": "https://github.com/cixiy1/Fatfish-Study-Platform/commit/b6799c12bbe9d4e29d8caca951047f68fcf8780d",
+			"kind": "log"
+		},
+		{
+			"date": "2026-10-20",
+			"time": 1792484495000,
+			"title": "feat: 技能图谱与能力测评接入大模型流式渲染，修复学习资料生成失败",
+			"href": "https://github.com/cixiy1/Fatfish-Study-Platform/commit/6ae080073b22b11b880db8dc604bd126064acdf9",
+			"kind": "log"
+		},
+		{
+			"date": "2026-10-20",
+			"time": 1792483726000,
+			"title": "fix(login):新增注册时邮箱接口失效的补救方式",
+			"href": "https://github.com/cixiy1/Fatfish-Study-Platform/commit/258d1146a4e6419f017277634fb7c67952b611dc",
+			"kind": "log"
+		},
+		{
+			"date": "2026-10-20",
+			"time": 1792477651000,
+			"title": "feat(learn):将学习系统完整接入大模型",
+			"href": "https://github.com/cixiy1/Fatfish-Study-Platform/commit/240e1d867d2a83fbbc003878c096d9cf7db48bbc",
+			"kind": "log"
+		},
+		{
+			"date": "2026-10-20",
+			"time": 1792476330000,
+			"title": "fix(login):修复GitHub登录500",
+			"href": "https://github.com/cixiy1/Fatfish-Study-Platform/commit/c7260638df8a258fa020709f467adf3248707518",
+			"kind": "log"
+		},
+		{
+			"date": "2026-10-20",
+			"time": 1792475254000,
+			"title": "fix(onboarding):修复模型无法生成计划",
+			"href": "https://github.com/cixiy1/Fatfish-Study-Platform/commit/d14cdb9b963f39ebfb4283f8a6187fd52c5ab090",
+			"kind": "log"
+		},
+		{
+			"date": "2026-10-20",
+			"time": 1792471808000,
+			"title": "fix(install,admin):修复大模型配置",
+			"href": "https://github.com/cixiy1/Fatfish-Study-Platform/commit/aa0216e24145fa9645e88c4fef870059f341533a",
+			"kind": "log"
+		},
+		{
+			"date": "2026-10-20",
+			"time": 1792463868000,
+			"title": "神：不必多言",
+			"href": "https://github.com/cixiy1/Fatfish-Study-Platform/commit/546902ed811e0bc06308f0cf578a1ce446b1d341",
+			"kind": "log"
+		},
+		{
+			"date": "2026-10-20",
+			"time": 1792426749000,
+			"title": "docs:补充了一下README文档",
+			"href": "https://github.com/cixiy1/Fatfish-Study-Platform/commit/635803a8f011867ad289e4c6098bc64664cbb14d",
+			"kind": "log"
+		},
+		{
+			"date": "2026-10-19",
+			"time": 1792421650000,
+			"title": "神：不必多言",
+			"href": "https://github.com/cixiy1/Fatfish-Study-Platform/commit/969c037a7512cbe796118f9f5e5626d639c9864b",
+			"kind": "log"
+		},
+		{
+			"date": "2026-10-19",
+			"time": 1792384035000,
+			"title": "docs:完善README",
+			"href": "https://github.com/cixiy1/Fatfish-Study-Platform/commit/1220fc2765ede67f37522cfffac2ba6dfd5a5a35",
+			"kind": "log"
+		}
+	],
+	"cixiy1/Yuki": [
+		{
+			"date": "2026-08-30",
+			"time": 1788022103000,
+			"title": "修复：sandbox.py在windows环境适配问题",
+			"href": "https://github.com/cixiy1/Yuki/commit/6c86b059fb1f74bba3812a4971eb238812a39148",
+			"kind": "log"
+		},
+		{
+			"date": "2026-08-29",
+			"time": 1787999397000,
+			"title": "构建: 引入 main 的 example/，使 kernel 分支与 main 结构对齐",
+			"href": "https://github.com/cixiy1/Yuki/commit/4532503166018196296de7dde8c3880094e27ba3",
+			"kind": "log"
+		},
+		{
+			"date": "2026-08-29",
+			"time": 1787998353000,
+			"title": "新增：新增内核工具“等待”",
+			"href": "https://github.com/cixiy1/Yuki/commit/f1b8a2ca5e802b94ffde1ae1ca5fd756d3219f5f",
+			"kind": "log"
+		},
+		{
+			"date": "2026-08-29",
+			"time": 1787986796000,
+			"title": "改动：example项目中settings.py的默认模型",
+			"href": "https://github.com/cixiy1/Yuki/commit/0486dd1fa73f4f59f9cba2c1ca4f854b27d0244e",
+			"kind": "log"
+		},
+		{
+			"date": "2026-08-29",
+			"time": 1787934400000,
+			"title": "合并 codex/cli-prompt-once：修复重复 user：提示符",
+			"href": "https://github.com/cixiy1/Yuki/commit/37a3a648486c49855b238f7a028163dbbc7964e3",
+			"kind": "log"
+		},
+		{
+			"date": "2026-08-29",
+			"time": 1787934400000,
+			"title": "修复: 提示符由读线程误打印导致重复 user：，改为主循环就绪时打印",
+			"href": "https://github.com/cixiy1/Yuki/commit/e7a29d422a90cd5988338ee8369812bddf392ef4",
+			"kind": "log"
+		},
+		{
+			"date": "2026-08-29",
+			"time": 1787934154000,
+			"title": "合并 codex/cli-clean-sigint-exit：修复 Ctrl-C 退出挂死",
+			"href": "https://github.com/cixiy1/Yuki/commit/9f096cb078f666cf4c890f7e7d5ae75ad84cb8fd",
+			"kind": "log"
+		},
+		{
+			"date": "2026-08-29",
+			"time": 1787934154000,
+			"title": "修复: 主线程阻塞在 input 导致 SIGINT 挂死需强杀，改用守护线程读 stdin 并注册信号处理器干净退出",
+			"href": "https://github.com/cixiy1/Yuki/commit/6d6deca0ea998ba51c6d1380fa4b7d15fcefb1c7",
+			"kind": "log"
+		},
+		{
+			"date": "2026-08-28",
+			"time": 1787932553000,
+			"title": "修复: example 依赖补全 openai/anthropic extra，重装后不再缺依赖；聊天循环改用同步 input，消除需按两…",
+			"href": "https://github.com/cixiy1/Yuki/commit/bb5622b2bf985c050660f44864b0040d870190a0",
+			"kind": "log"
+		},
+		{
+			"date": "2026-08-28",
+			"time": 1787928246000,
+			"title": "重构: 从 main 重新生成 kernel 分支（去掉 example/）",
+			"href": "https://github.com/cixiy1/Yuki/commit/5d419e29af72d0b1c9825378d20be6a19f63db93",
+			"kind": "log"
+		},
+		{
+			"date": "2026-08-28",
+			"time": 1787925820000,
+			"title": "文档: 内核发布为包的消费方式引导；AGENTS 补 editable 安装、去 PYTHONPATH 冗余；pyproject 补全发版元数据",
+			"href": "https://github.com/cixiy1/Yuki/commit/1aab76d137cfbc84e73e01791bd6f73a5f0ed0c4",
+			"kind": "log"
+		},
+		{
+			"date": "2026-08-28",
+			"time": 1787923850000,
+			"title": "修复: 移除 Environment.base_env 类级裸注解，仅在 __init__ 初始化以兼容 PyCharm/Qodana/ruff",
+			"href": "https://github.com/cixiy1/Yuki/commit/d8f7e1a60a9556d0c0960bb84aa4264c2b5b1fe4",
+			"kind": "log"
+		},
+		{
+			"date": "2026-08-28",
+			"time": 1787923297000,
+			"title": "重构: 修正 example 测试导入排序，满足 ruff I001",
+			"href": "https://github.com/cixiy1/Yuki/commit/8ac83849917679735b5a098ee82c7ed958a88297",
+			"kind": "log"
+		},
+		{
+			"date": "2026-08-28",
+			"time": 1787923075000,
+			"title": "修复: Qodana 根因修复——指明 3.14 解释器消除 PEP 604 误报；修 ClassVar/签名/字符串转换三处真问题",
+			"href": "https://github.com/cixiy1/Yuki/commit/f9e197681021d808c9a442c040a81283db82c9c4",
+			"kind": "log"
+		},
+		{
+			"date": "2026-08-28",
+			"time": 1787922116000,
+			"title": "修复: 去除抑制、根因修复 os._exit 改用 sys.exit；取消 qodana 旧抑制",
+			"href": "https://github.com/cixiy1/Yuki/commit/61e464676e2dc5a592b461b724a1a22aa310eb6e",
+			"kind": "log"
+		},
+		{
+			"date": "2026-08-28",
+			"time": 1787915468000,
+			"title": "修复: 提交后补 ruff 存量，kernel 测试 import 排序与 example CLI 兜底异常 noqa",
+			"href": "https://github.com/cixiy1/Yuki/commit/c392854bf22665ea4d471553e0e392ae113dd1b2",
+			"kind": "log"
+		}
+	],
+	"cixiy1/Yuki-Blog-App": [
+		{
+			"date": "2026-12-28",
+			"time": 1798432941000,
+			"title": "v1.5.1-attendance",
+			"href": "https://github.com/cixiy1/Yuki-Blog-App/releases/tag/v1.5.1-attendance",
+			"kind": "release"
+		},
+		{
+			"date": "2026-12-28",
+			"time": 1798432350000,
+			"title": "fix: 手机考勤先预览再后台导出，按学校空表和分段规则填报",
+			"href": "https://github.com/cixiy1/Yuki-Blog-App/commit/0fd93fce4799ee5711ca0e68bf1814496d00d6b8",
+			"kind": "log"
+		},
+		{
+			"date": "2026-12-28",
+			"time": 1798393892000,
+			"title": "v1.5.0-attendance",
+			"href": "https://github.com/cixiy1/Yuki-Blog-App/releases/tag/v1.5.0-attendance",
+			"kind": "release"
+		},
+		{
+			"date": "2026-12-28",
+			"time": 1798393871000,
+			"title": "fix: 发布 iPhone 考勤入口，禁用网页脚本注入并验证离线缓存",
+			"href": "https://github.com/cixiy1/Yuki-Blog-App/commit/1a09e635fcc0c8f31f83dfb3c5c233719e635b98",
+			"kind": "log"
+		},
+		{
+			"date": "2026-12-28",
+			"time": 1798393350000,
+			"title": "feat: 提供适配 iPhone 的离线考勤网页版，复用课表与 Excel 导出",
+			"href": "https://github.com/cixiy1/Yuki-Blog-App/commit/2e880b8fd29267cea6a24022aa098ba87bda87c2",
+			"kind": "log"
+		},
+		{
+			"date": "2026-12-28",
+			"time": 1798391985000,
+			"title": "feat: 课表接入班级考勤，按周导出无学号列的学校 Excel 表格",
+			"href": "https://github.com/cixiy1/Yuki-Blog-App/commit/65d85577cd3b0a4ac3f5bc82ac8259f134020667",
+			"kind": "log"
+		},
+		{
+			"date": "2026-12-25",
+			"time": 1798172828000,
+			"title": "v1.4.16-splash",
+			"href": "https://github.com/cixiy1/Yuki-Blog-App/releases/tag/v1.4.16-splash",
+			"kind": "release"
+		},
+		{
+			"date": "2026-12-25",
+			"time": 1798172464000,
+			"title": "fix: 启动页去掉定时停留，首帧后立即进入主界面",
+			"href": "https://github.com/cixiy1/Yuki-Blog-App/commit/2cbaa9d7076cbd6b3efe83c62fbd44e8a8d42f7d",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-18",
+			"time": 1795011934000,
+			"title": "v1.4.15-icon",
+			"href": "https://github.com/cixiy1/Yuki-Blog-App/releases/tag/v1.4.15-icon",
+			"kind": "release"
+		},
+		{
+			"date": "2026-11-18",
+			"time": 1795010990000,
+			"title": "chore: bump version to 1.4.15-icon",
+			"href": "https://github.com/cixiy1/Yuki-Blog-App/commit/34c641353c7a11875daba4509299424f06bd35f5",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-18",
+			"time": 1795010929000,
+			"title": "feat: 应用图标改为博客头像，Android 自适应图标配置生效",
+			"href": "https://github.com/cixiy1/Yuki-Blog-App/commit/c3d03261b01b78991baf53547b27a9a2f9ce2b9f",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-18",
+			"time": 1795009577000,
+			"title": "v1.4.14-campus",
+			"href": "https://github.com/cixiy1/Yuki-Blog-App/releases/tag/v1.4.14-campus",
+			"kind": "release"
+		},
+		{
+			"date": "2026-11-18",
+			"time": 1795009126000,
+			"title": "fix: AGP 9.1.0 升 9.1.1，满足 CI Flutter 工具链最低版本校验",
+			"href": "https://github.com/cixiy1/Yuki-Blog-App/commit/b1b630a19921fbd9e77beaf0fac2bf66220e69b4",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-18",
+			"time": 1795007050000,
+			"title": "chore: bump version to 1.4.14-campus",
+			"href": "https://github.com/cixiy1/Yuki-Blog-App/commit/a7e92ad88a2bd272ac93f1e464a737032532f5df",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-17",
+			"time": 1794920906000,
+			"title": "feat: 新增启动页，品牌展示与「为人民服务」标语后进入主界面",
+			"href": "https://github.com/cixiy1/Yuki-Blog-App/commit/427f0b866877251f807dd409f6e479e649278f3d",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-17",
+			"time": 1794896643000,
+			"title": "fix: 翻周半途状态统一收敛，动画中手势/回本周不再卡住或丢点击",
+			"href": "https://github.com/cixiy1/Yuki-Blog-App/commit/fb7b95fd21d711d03bc1374eb8dc44de4a9d4dcf",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-17",
+			"time": 1794896338000,
+			"title": "fix: 课表「本周」徽章主色可见，翻周动画加缓动曲线，连点箭头逐周累加",
+			"href": "https://github.com/cixiy1/Yuki-Blog-App/commit/d3494d44e893156dad7a00cc0ec0c5bc478ca9cd",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-17",
+			"time": 1794895682000,
+			"title": "feat: 窄屏「回到本周」改为网格右下角悬浮胶囊，消除周条下的常驻空白",
+			"href": "https://github.com/cixiy1/Yuki-Blog-App/commit/19cb2a3080a0432faba44691698f6c22268e003e",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-09",
+			"time": 1794235856000,
+			"title": "feat(campus): 门户信息流可直接点进详情",
+			"href": "https://github.com/cixiy1/Yuki-Blog-App/commit/31e9b631409d3a97df80d1c9f9b85fb4725a50ec",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-09",
+			"time": 1794235795000,
+			"title": "chore(campus): 平台权限与启动兜底",
+			"href": "https://github.com/cixiy1/Yuki-Blog-App/commit/18ce148cf19fff6ffe3411dda63dc0d1e6a3d7ed",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-09",
+			"time": 1794235686000,
+			"title": "feat(campus): 表单收集 + 动态字段引擎 + CSV 导出",
+			"href": "https://github.com/cixiy1/Yuki-Blog-App/commit/d4c23bcb9fd2900757750409eb59aa6eb8bd4b94",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-09",
+			"time": 1794232420000,
+			"title": "feat(campus): 活动报名 + 候补递补 + 审核",
+			"href": "https://github.com/cixiy1/Yuki-Blog-App/commit/35e0385d57aa8e2444e7ea28dfc0ced3cf86048c",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-09",
+			"time": 1794227565000,
+			"title": "feat(campus): 快递代取 + 代买跑腿 + 评价信用",
+			"href": "https://github.com/cixiy1/Yuki-Blog-App/commit/d775efc844249a0caa5053dba5fd92c00acd34f0",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-09",
+			"time": 1794227312000,
+			"title": "feat: 标题栏毛玻璃全程常驻，不再按滚动阈值渐显",
+			"href": "https://github.com/cixiy1/Yuki-Blog-App/commit/7a546f7777f9163c567c1fa081755f174e94efa9",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-09",
+			"time": 1794227130000,
+			"title": "feat(campus): 二手闲置模块",
+			"href": "https://github.com/cixiy1/Yuki-Blog-App/commit/46202d73b39508336d9d37e9b0547448baa6c4bf",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-09",
+			"time": 1794226761000,
+			"title": "v1.4.13-timetable",
+			"href": "https://github.com/cixiy1/Yuki-Blog-App/releases/tag/v1.4.13-timetable",
+			"kind": "release"
+		},
+		{
+			"date": "2026-11-09",
+			"time": 1794221814000,
+			"title": "v1.4.12",
+			"href": "https://github.com/cixiy1/Yuki-Blog-App/releases/tag/v1.4.12",
+			"kind": "release"
+		},
+		{
+			"date": "2026-10-28",
+			"time": 1793157372000,
+			"title": "v1.4.11",
+			"href": "https://github.com/cixiy1/Yuki-Blog-App/releases/tag/v1.4.11",
+			"kind": "release"
+		},
+		{
+			"date": "2026-10-28",
+			"time": 1793156131000,
+			"title": "v1.4.10",
+			"href": "https://github.com/cixiy1/Yuki-Blog-App/releases/tag/v1.4.10",
+			"kind": "release"
+		},
+		{
+			"date": "2026-10-28",
+			"time": 1793152450000,
+			"title": "v1.4.9",
+			"href": "https://github.com/cixiy1/Yuki-Blog-App/releases/tag/v1.4.9",
+			"kind": "release"
+		}
+	],
+	"cixiy1/Yuki-blog": [
+		{
+			"date": "2026-12-28",
+			"time": 1798398659000,
+			"title": "ci: verify full builds, local D1 migrations and generated pages",
+			"href": "https://github.com/cixiy1/Yuki-Blog/commit/28857d5a3c187f5e6dc3a2baaa31f18d31dacc85",
+			"kind": "log"
+		},
+		{
+			"date": "2026-12-28",
+			"time": 1798398658000,
+			"title": "fix(indexing): align sitemap and search with page visibility",
+			"href": "https://github.com/cixiy1/Yuki-Blog/commit/e86d882ea7696ffb345860bdb7c4e5b2515e731e",
+			"kind": "log"
+		},
+		{
+			"date": "2026-12-28",
+			"time": 1798398658000,
+			"title": "fix(markdown): remove unreferenced duplicate IDs in Mermaid diagrams",
+			"href": "https://github.com/cixiy1/Yuki-Blog/commit/b0094aa86eb9d1780a50be7017435155ca437810",
+			"kind": "log"
+		},
+		{
+			"date": "2026-12-28",
+			"time": 1798398658000,
+			"title": "fix(search): load Pagefind once and ignore obsolete queries",
+			"href": "https://github.com/cixiy1/Yuki-Blog/commit/3c243e9de0f2ec39a6f921f34878fdee950ba218",
+			"kind": "log"
+		},
+		{
+			"date": "2026-12-28",
+			"time": 1798398658000,
+			"title": "fix(ui): improve reading, keyboard access and motion preferences",
+			"href": "https://github.com/cixiy1/Yuki-Blog/commit/7b759be571e62ab76f219bcccd4cfa02717aa8a8",
+			"kind": "log"
+		},
+		{
+			"date": "2026-12-28",
+			"time": 1798398658000,
+			"title": "perf(admin): load secondary dashboard views on demand",
+			"href": "https://github.com/cixiy1/Yuki-Blog/commit/3d16c30d74a661d6f0367fb83333465094e2c2fa",
+			"kind": "log"
+		},
+		{
+			"date": "2026-12-28",
+			"time": 1798398657000,
+			"title": "fix(stats): separate daily visitors and count Swup visits atomically",
+			"href": "https://github.com/cixiy1/Yuki-Blog/commit/f65f47a41faf0cd02f9d360466ead6b0588dae81",
+			"kind": "log"
+		},
+		{
+			"date": "2026-11-03",
+			"time": 1793680186000,
+			"title": "v1.0.0",
+			"href": "https://github.com/cixiy1/Yuki-Blog/releases/tag/v1.0.0",
+			"kind": "release"
+		}
+	]
+}

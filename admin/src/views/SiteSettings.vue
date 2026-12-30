@@ -34,7 +34,7 @@ import {
 	type SettingSection,
 	writePath,
 } from "../lib/settings-schema";
-import { replaceHash, route } from "../router";
+import { guardChanges, replaceHash, route } from "../router";
 
 type Plain = Record<string, unknown>;
 
@@ -76,6 +76,7 @@ const tabs = [
 ];
 
 const tab = ref(initialTab());
+watch(() => route.value.tab, () => { tab.value = initialTab(); });
 const loading = ref(true);
 const errorText = ref("");
 const notice = ref("");
@@ -84,6 +85,7 @@ const busy = ref(false);
 /** 整份配置文档（按命名空间分段），表单、草稿、已发布都是这个形状 */
 const form = ref<Plain>({});
 const draft0 = ref<Plain>({});
+const storedPatch=ref<Plain>({});
 const published = ref<Plain>({});
 /** 构建期默认值，用来决定「该把哪些字段写进草稿」 */
 const defaults = ref<Plain>({});
@@ -191,6 +193,7 @@ const unsaved = computed(
  * `published` 会被「立即应用」提前改成最新值，比它的话热字段应用完就显示
  * 「待发布 0 处」，发布按钮直接变灰——仓库里其实还没有这份配置。
  */
+guardChanges(unsaved);
 const pending = computed(() => flattenDiff(form.value, repoSnapshot.value));
 
 /** 表单 vs 已发布：只用来判断「热字段保存了但还没应用」 */
@@ -316,9 +319,9 @@ function blankRow(field: SettingField): Plain {
 	const row: Plain = {};
 	for (const item of field.itemFields ?? []) {
 		row[item.path] =
-			item.type === "switch"
-				? false
-				: item.type === "number"
+			item.type === "tags" ? [] : item.type === "switch"
+				? ["enable","enabled","showTitle","showOnPostPage"].includes(item.path)
+				: item.type === "select" ? item.options?.[0]?.value??"" : item.type === "number"
 					? (item.min ?? 0)
 					: "";
 	}
@@ -389,6 +392,7 @@ async function refresh(): Promise<void> {
 		//
 		// 两层都要 clone：merge 只做浅拷贝，padding 为空的子对象会和 base 共享引用，
 		// 于是「改表单」等于「改已发布值」，差异恒为 0，发布按钮永远灰着。
+		storedPatch.value=clone(merge<Plain>(merge<Plain>(data.repo??{},data.published),data.draft));
 		const effective = merge<Plain>(defaultsDoc, data.published);
 		published.value = clone(effective);
 		form.value = clone(merge<Plain>(effective, data.draft));
@@ -460,12 +464,22 @@ async function onSave(): Promise<boolean> {
  * 与默认值相同即不提交，保住「以后改代码默认值还能盖住历史配置」这条。
  */
 function collectPatch(): Plain {
-	const patch: Plain = {};
+	// 站点构建返回的是已生效值，保留前一次发布中与当前构建相同的字段。
+	const patch: Plain = clone(storedPatch.value);
+	for (const field of ALL_FIELDS){
+		if(readField(patch,field.namespace,field.path)===undefined)continue;
+		const section=patch[field.namespace] as Plain;
+		writePath(section,field.path,readField(form.value,field.namespace,field.path));
+	}
 	for (const item of flattenDiff(form.value, defaults.value)) {
 		const [ns, ...rest] = item.path.split(".");
 		const section = (patch[ns] as Plain | undefined) ?? {};
 		writePath(section, rest.join("."), item.after);
 		patch[ns] = section;
+	}
+	const structure=patch.structure as Plain|undefined;
+	if(structure && (structure.groups!==undefined || structure.bookmarks!==undefined)){
+		for(const key of ["groups","bookmarks"])structure[key]=readField(form.value,"structure",key);
 	}
 	return patch;
 }
@@ -1463,6 +1477,13 @@ onMounted(() => void refresh());
 													选图
 												</button>
 											</div>
+											<select v-else-if="item.type==='select'" class="field" :value="row[item.path]" @change="setCell(field,section.namespace,index,item.path,($event.target as HTMLSelectElement).value)">
+												<option v-for="option in item.options" :key="option.value" :value="option.value">{{option.label}}</option>
+											</select>
+											<input v-else-if="item.type === 'tags'" class="field"
+												:placeholder="item.placeholder"
+												:value="Array.isArray(row[item.path]) ? (row[item.path] as string[]).join(', ') : ''"
+												@change="setCell(field, section.namespace, index, item.path, ($event.target as HTMLInputElement).value.split(/[,，]/).map(tag => tag.trim()).filter(Boolean))" />
 											<input
 												v-else
 												class="field"

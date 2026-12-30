@@ -3,6 +3,7 @@ import { render } from "astro:content";
 import Markdown from "@components/common/Markdown.astro";
 import { Icon } from "astro-icon/components";
 import CoverImage from "@/components/common/CoverImage.astro";
+import ProjectHistory from "@/components/knowledge/ProjectHistory.astro";
 import { siteConfig } from "@/config";
 import I18nKey from "@/i18n/i18nKey";
 import { i18n } from "@/i18n/translation";
@@ -198,6 +199,7 @@ const visibleTags = tags || [];
           <Content />
         </Markdown>
       </div>
+      <ProjectHistory slug={removeFileExtension(entry.id)}/>
     </div>
   </div>
 </MainGridLayout>

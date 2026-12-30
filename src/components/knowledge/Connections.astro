@@ -1,0 +1,41 @@
+---
+import { neighbors, stages } from "@/lib/garden";
+import { getGarden } from "@/utils/garden";
+
+interface Props {
+	slug: string;
+}
+const { slug } = Astro.props;
+const graph = await getGarden();
+const entry = graph.nodes.find((n) => n.slug === slug);
+const links = neighbors(graph, slug);
+const out = links.filter(({ edge }) => edge.links.includes(slug));
+const incoming = links.filter(({ edge, node }) =>
+	edge.links.includes(node.slug),
+);
+const related = links.filter(({ edge }) => !edge.links.length).slice(0, 4);
+const groups = [
+	["引用本文", incoming],
+	["本文提到", out],
+	["相关研究与文章", related],
+] as const;
+---
+{entry&&<details class="relations" data-pagefind-ignore>
+ <summary>文章关联 <span>{incoming.length} 篇引用本文 · {links.length} 篇相关</span></summary>
+ {entry.stage&&<p>{stages[entry.stage].name} · {stages[entry.stage].meaning}{entry.catalogued?"（编目建议）":""}</p>}
+ {groups.map(([name,items])=>items.length>0&&<div>
+  <strong>{name}</strong>
+  {items.map(({node})=><a href={node.url}>{node.title}</a>)}
+ </div>)}
+ <a class="map" href={"/garden/?focus="+encodeURIComponent(slug)}>在数字花园中查看关系图 ↗</a>
+</details>}
+<style>
+.relations{font-size:.92rem;line-height:1.85;border-top:1px solid var(--line-divider);padding:.95rem 0;color:var(--content-meta)}
+.relations summary{cursor:pointer;font-weight:600;list-style-position:inside}
+.relations span{font-size:.83rem;margin-left:.6em;font-weight:400}
+.relations p{margin-top:.6rem}
+.relations div{margin:1rem 0}
+.relations a{display:block;margin-block:.2rem;overflow-wrap:anywhere}
+.relations a:hover{text-decoration:underline;text-underline-offset:4px}
+.relations .map{margin-top:1rem;color:var(--reader-accent,var(--btn-content))}
+</style>

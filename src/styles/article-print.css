@@ -1,0 +1,30 @@
+.yb-print-source{display:none}
+@media print {
+ @page {size:A4;margin:18mm 17mm 20mm}
+ html:has(.yb-print-source),body:has(.yb-print-source){color-scheme:light!important;background:white!important;color:#15191c!important}
+ body:has(.yb-print-source) :is(.yb-print-source,.markdown-content){display:block!important}
+ /* Keep only the outer containers of the article, its print header and prose. */
+ body:has(.yb-print-source)>*:not(:has(.yb-print-source)),
+ body:has(.yb-print-source) *:has(.yb-print-source)>*:not(:has(.yb-print-source),.yb-print-source,.markdown-content){display:none!important}
+ body:has(.yb-print-source),body:has(.yb-print-source) *:has(.yb-print-source),body:has(.yb-print-source) .markdown-content{
+  display:block!important;position:static!important;inset:auto!important;height:auto!important;
+  width:auto!important;min-height:0!important;max-height:none!important;max-width:none!important;
+  float:none!important;overflow:visible!important;contain:none!important;content-visibility:visible!important;
+  padding:0!important;margin:0!important;opacity:1!important;transform:none!important;background:white!important;
+  animation:none!important;transition:none!important;border:none!important;box-shadow:none!important;
+  border-radius:0!important;backdrop-filter:none!important;filter:none!important;
+ }
+ body:has(.yb-print-source) :is(.markdown-content,.yb-print-source) *{transition:none!important;animation:none!important;color:#14171a!important;text-shadow:none!important;background-color:transparent!important;overflow-wrap:anywhere}
+ .yb-print-source{border-bottom:1px solid #999;margin-bottom:1.5rem;padding-bottom:1rem;break-inside:avoid;break-after:avoid}
+ .yb-print-source h1{font-size:19pt;line-height:1.4;font-weight:700;margin:0 0 .5em}
+ .yb-print-source p,.yb-print-source a{font-size:9.5pt;line-height:1.5}
+ body:has(.yb-print-source) #post-container .markdown-content{font-size:10.5pt!important;line-height:1.68!important;color:#15191c!important}
+ body:has(.yb-print-source) .markdown-content :is(p,li){line-height:1.68!important;orphans:2;widows:2}
+ body:has(.yb-print-source) .markdown-content :is(h1,h2,h3,h4,h5,h6){break-after:avoid;padding:0!important;line-height:1.35}
+ body:has(.yb-print-source) .markdown-content :is(img,svg,figure,tr,blockquote){max-width:100%!important;max-height:205mm!important;break-inside:avoid}
+ body:has(.yb-print-source) .markdown-content :is(iframe,video,audio,button,.anchor,.copy-btn){display:none!important}
+ body:has(.yb-print-source) .markdown-content :is(table,pre,code,.expressive-code,.table-wrapper,.code){white-space:pre-wrap!important;overflow:visible!important;max-height:none!important;background:white!important;font-size:9pt!important}
+ body:has(.yb-print-source) .markdown-content table{width:100%!important;min-width:0!important;white-space:normal!important}
+ body:has(.yb-print-source) .markdown-content :is(td,th){white-space:normal!important;min-width:0!important}
+ body:has(.yb-print-source) .markdown-content a{text-decoration:underline}
+}

@@ -24,19 +24,19 @@ export const pages: Hono<AppEnv> = new Hono<AppEnv>();
 
 const POST_PREFIX = "/posts/";
 
-/** 从 `/posts/<slug>/` 取出 slug；取不到就返回 null，交给静态资源处理 */
 function slugOf(pathname: string): string | null {
-	if (!pathname.startsWith(POST_PREFIX)) return null;
-
-	let rest = pathname.slice(POST_PREFIX.length);
-	if (rest.endsWith("/index.html")) rest = rest.slice(0, -"index.html".length);
-	if (rest.endsWith("/")) rest = rest.slice(0, -1);
-	if (!rest || rest.includes("..")) return null;
-
 	try {
-		return decodeURIComponent(rest);
+		const value = decodeURIComponent(pathname.slice(POST_PREFIX.length))
+			.replace(/\/index\.html$/, "")
+			.replace(/\/$/, "");
+		if (
+			!value ||
+			/[\\%]/.test(value) ||
+			value.split("/").some((p) => !p || p === "." || p === "..")
+		)
+			return null;
+		return value;
 	} catch {
-		// 非法百分号编码：当作公开资源，静态服务自己会回 404
 		return null;
 	}
 }
@@ -73,9 +73,11 @@ async function notFoundPage(env: Env): Promise<Response> {
 
 pages.on(["GET", "HEAD"], "/posts/*", async (c) => {
 	const slug = slugOf(new URL(c.req.url).pathname);
-	if (!slug) return c.env.ASSETS.fetch(c.req.raw);
+	if (!slug) return notFoundPage(c.env);
 
 	const guards = await readProtectedPosts(c.env.ASSETS);
+	if (!guards)
+		return c.text("文章权限暂时无法读取", 503, { "cache-control": "no-store" });
 	const guard = guards.get(slug);
 
 	// 公开文章占绝大多数：清单里没有就直接转发，不碰会话也不碰数据库

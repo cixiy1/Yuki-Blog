@@ -1,5 +1,6 @@
 ---
 import { siteConfig } from "@/config";
+import { orgNameOf } from "@/config/orgConfig";
 import I18nKey from "@/i18n/i18nKey";
 import { i18n } from "@/i18n/translation";
 import { getSortedPostsList } from "@/utils/content-utils";
@@ -8,6 +9,7 @@ import { getPostUrlBySlug, url } from "@/utils/url-utils";
 // 归档列表：全量按年分组，服务端渲染。筛选（?tag=/?category=/?uncategorized）
 // 与年份折叠由客户端脚本处理——数据本身在构建期已全部就绪。
 const posts = await getSortedPostsList();
+const orgs = [...new Set(posts.map((post) => post.data.org).filter(Boolean))];
 
 // 按年份分组
 const grouped = new Map<number, typeof posts>();
@@ -51,6 +53,10 @@ const foldOnFilter = collapseAllButFirst;
   class="card-base px-8 py-6"
   data-fold={foldOnFilter ? "true" : "false"}
 >
+  {orgs.length>0 && <label class="mb-4 flex items-center gap-3 text-sm text-75">按组织筛选
+    <select class="bg-(--btn-regular-bg) rounded-lg px-3 py-2" data-org-filter>
+      <option value="">全部组织</option>{orgs.map(org=><option value={org}>{orgNameOf(org)}</option>)}
+    </select></label>}
   {/* 筛选头部：默认隐藏，客户端在有筛选时填充并显示 */}
   <div id="archive-filter-header" class="mb-5 hidden">
     <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
@@ -104,6 +110,7 @@ const foldOnFilter = collapseAllButFirst;
               class="archive-post group btn-plain block! h-10 w-full rounded-lg hover:text-[initial]"
               data-tags={JSON.stringify(post.data.tags || [])}
               data-category={post.data.category || ""}
+              data-org={post.data.org || ""}
             >
               <div class="flex flex-row justify-start items-center h-full">
                 {/* date */}
@@ -174,7 +181,18 @@ const foldOnFilter = collapseAllButFirst;
       const categories = params.has("category") ? params.getAll("category") : [];
       const uncategorized = params.get("uncategorized");
 
-      const hasFilter = tags.length > 0 || categories.length > 0 || !!uncategorized;
+      const select=this.querySelector("[data-org-filter]");
+      this.org=params.get("org")||"";
+      if(select){
+        select.value=this.org;
+        select.addEventListener("change",()=>{
+          const dest=new URL(location.href);
+          if(select.value)dest.searchParams.set("org",select.value);
+          else dest.searchParams.delete("org");
+          location.assign(dest.href);
+        });
+      }
+      const hasFilter = !!this.org || tags.length > 0 || categories.length > 0 || !!uncategorized;
 
       if (hasFilter) {
         this.applyFilter(tags, categories, !!uncategorized);
@@ -204,7 +222,7 @@ const foldOnFilter = collapseAllButFirst;
           }
           const rowCategory = row.dataset.category || "";
 
-          let match = true;
+          let match = !this.org || row.dataset.org===this.org;
           if (tags.length > 0) {
             match = match && rowTags.some((t) => tags.includes(t));
           }
@@ -263,6 +281,7 @@ const foldOnFilter = collapseAllButFirst;
 
       // 构造筛选项（tag 优先作为主筛选，镜像原逻辑）
       const filters = [];
+      if(this.org)filters.push({label:"组织",values:[this.querySelector("[data-org-filter] option:checked")?.textContent||this.org],isTag:false,org:true});
       if (categories.length > 0)
         filters.push({ label: i18nStrings.categories, values: categories, isTag: false });
       if (uncategorized)
@@ -288,7 +307,7 @@ const foldOnFilter = collapseAllButFirst;
 
       if (linkEl) {
         linkEl.textContent = primary.label;
-        linkEl.setAttribute("href", primary.isTag ? tagsBaseUrl : categoriesBaseUrl);
+        linkEl.setAttribute("href", primary.org?categoriesBaseUrl.replace(/categories\/$/,"orgs/"):primary.isTag ? tagsBaseUrl : categoriesBaseUrl);
       }
       if (valuesEl) valuesEl.textContent = fmtValues(primary);
       if (secondaryEl) {

@@ -104,6 +104,14 @@ orgs.get("/:id", requireAuth, async (c) => {
 			cover: org.cover ?? "",
 			owner_uid: org.owner_uid,
 			created_at: org.created_at,
+			can_review: !!org.can_review,
+			review_requested:
+				canManage &&
+				!!(await c.env.DB.prepare(
+					"SELECT 1 FROM orgs WHERE id=?1 AND review_requested_at IS NOT NULL",
+				)
+					.bind(org.id)
+					.first()),
 		},
 		myRole,
 		canManage,
@@ -632,5 +640,46 @@ orgs.post(
 		});
 
 		return c.json({ ok: true, members: await listMembers(c.env.DB, org.id) });
+	},
+);
+
+orgs.post(
+	"/:id/review-access",
+	requireAuth,
+	requireJsonBody,
+	sameOriginGuard,
+	async (c) => {
+		const user = c.get("user");
+		if (!user) return c.json({ error: "unauthorized" }, 401);
+		const id = Number(c.req.param("id"));
+		const org = Number.isSafeInteger(id) ? await orgById(c.env.DB, id) : null;
+		if (org?.status !== "active")
+			return c.json({ error: "not_found", message: "组织不可用" }, 404);
+		const { action } = await c.req.json().catch(() => ({}));
+		const request = action === "request";
+		if (request) {
+			if (!canManageOrg(user, org, await memberRole(c.env.DB, id, user.uid)))
+				return c.json(FORBIDDEN, 403);
+		} else if (
+			user.role !== "admin" ||
+			!["approve", "decline", "revoke"].includes(action)
+		)
+			return c.json(FORBIDDEN, 403);
+		const statement = request
+			? c.env.DB.prepare(
+					`UPDATE orgs SET review_requested_at=datetime('now'),review_requested_by=?2 WHERE id=?1 AND status='active' AND can_review=0 AND review_requested_at IS NULL`,
+				).bind(id, user.uid)
+			: c.env.DB.prepare(
+					`UPDATE orgs SET review_requested_at=NULL,review_requested_by=NULL,can_review=?2 WHERE id=?1 AND status='active' AND ${action === "revoke" ? "can_review=1" : "review_requested_at IS NOT NULL"}`,
+				).bind(id, action === "approve" ? 1 : 0);
+		if (!(await statement.run()).meta?.changes)
+			return c.json({ error: "stale", message: "申请状态已变更，请刷新" }, 409);
+		await writeAudit(c.env.DB, {
+			actorUid: user.uid,
+			action: "org.review",
+			target: `org:${org.slug}`,
+			detail: { org_id: id, to: action },
+		});
+		return c.json({ ok: true });
 	},
 );

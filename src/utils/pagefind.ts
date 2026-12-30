@@ -3,28 +3,44 @@ import { url } from "./url-utils";
 
 type Pagefind = NonNullable<Window["pagefind"]>;
 
-let loading: Promise<Pagefind> | undefined;
+type Instance = Pagefind & { destroy: () => Promise<void> };
+type Bundle = { createInstance(options: { excerptLength: number }): Instance };
+let loading: Promise<Bundle> | undefined;
+let loaded: { revision: string; index: Instance } | undefined;
 let retries = 0;
 
-// 导航栏和搜索页复用同一次加载。失败后换一个模块 URL，防止浏览器复用失败的导入。
-async function loadPagefind(): Promise<Pagefind> {
-	if (window.pagefind) return window.pagefind;
+function loadPagefind(): Promise<Bundle> {
 	if (!loading) {
 		const script = url("/pagefind/pagefind.js");
 		const path = retries ? `${script}?retry=${retries}` : script;
-		loading = import(/* @vite-ignore */ path)
-			.then(async (module) => {
-				await module.options({ excerptLength: 20 });
-				window.pagefind = module;
-				return module;
-			})
-			.catch((error) => {
-				retries++;
-				loading = undefined;
-				throw error;
-			});
+		loading = import(/* @vite-ignore */ path).catch((error) => {
+			retries++;
+			loading = undefined;
+			throw error;
+		});
 	}
 	return loading;
+}
+
+// Swup keeps the navbar alive across visits. The small entry manifest changes
+// with the indexed content, including when a previously public post is removed.
+async function currentIndex(): Promise<Instance> {
+	const [bundle, response] = await Promise.all([
+		loadPagefind(),
+		fetch(url("/pagefind/pagefind-entry.json"), { cache: "no-store" }),
+	]);
+	if (!response.ok) throw new Error("search_index_unavailable");
+	const manifest = await response.json();
+	if (!manifest?.languages || !Object.keys(manifest.languages).length)
+		throw new Error("invalid_search_index");
+	const revision = JSON.stringify(manifest.languages);
+	if (loaded?.revision === revision) return loaded.index;
+	const previous = loaded;
+	const index = bundle.createInstance({ excerptLength: 20 });
+	loaded = { revision, index };
+	window.pagefind = index;
+	if (previous) void previous.index.destroy().catch(() => {});
+	return index;
 }
 
 export function prepareSearch(): void {
@@ -50,7 +66,7 @@ export async function findPosts(
 			],
 		};
 	}
-	const engine = await loadPagefind();
+	const engine = await currentIndex();
 	const { results } = await engine.search(term);
 	// 导航栏只显示前五条，剩余摘要等进入完整搜索页再取。
 	return {

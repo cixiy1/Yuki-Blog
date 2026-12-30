@@ -185,6 +185,26 @@ const cardWidth = isCenter ? "max-w-[42rem]" : "max-w-[28rem]";
 			{
 				isCenter && (
 					<div class="mt-6 space-y-3">
+						<a href={url("/reader/")} data-no-swup class="block rounded-xl border border-(--line-divider) p-4 hover:bg-(--btn-regular-bg)">
+							<strong class="block text-sm text-90">阅读中心</strong>
+							<span class="mt-1.5 block text-xs text-50">跨设备续读、收藏与稍后阅读</span>
+						</a>
+						<a href={url("/me/annotations/")} class="block rounded-xl border border-(--line-divider) p-4 hover:bg-(--btn-regular-bg)">
+							<strong class="block text-sm text-90">批注与勘误</strong>
+							<span class="mt-1.5 block text-xs text-50">查看引用位置，跟进批注和勘误的处理进度</span>
+						</a>
+						<a href={url("/me/subscriptions/")} class="block rounded-xl border border-(--line-divider) p-4 hover:bg-(--btn-regular-bg)">
+							<strong class="block text-sm text-90">订阅中心 <span data-role="subscription-unread" class="ml-2 text-xs text-(--btn-content)" aria-live="polite"></span></strong>
+							<span class="mt-1.5 block text-xs text-50">按作者、专题或标签订阅文章，查看站内更新</span>
+						</a>
+						<a href={url("/me/year/")} class="block rounded-xl border border-(--line-divider) p-4 hover:bg-(--btn-regular-bg)">
+							<strong class="block text-sm text-90">年度报告</strong>
+							<span class="mt-1.5 block text-xs text-50">按年预览公开创作、研究进展和阅读统计</span>
+						</a>
+						<a href={url("/admin/#/library")} data-no-swup class="block rounded-xl border border-(--line-divider) p-4 hover:bg-(--btn-regular-bg)">
+							<strong class="block text-sm text-90">私人知识库</strong>
+							<span class="mt-1.5 block text-xs text-50">个人笔记、私密文章和指定成员共享</span>
+						</a>
 						<a
 							href={url("/me/profile/")}
 							class="flex items-start justify-between gap-3 rounded-xl border border-(--line-divider) p-4 transition-colors duration-150 hover:bg-(--btn-regular-bg)"
@@ -303,6 +323,7 @@ const cardWidth = isCenter ? "max-w-[42rem]" : "max-w-[28rem]";
 </style>
 
 <script>
+	import {resetReading} from "@/lib/reading-sync";
 	import {
 		type ApiResult,
 		failureText,
@@ -460,6 +481,8 @@ const cardWidth = isCenter ? "max-w-[42rem]" : "max-w-[28rem]";
 			const logged = this.#q("logged");
 			if (guest) guest.hidden = false;
 			if (logged) logged.hidden = true;
+			const unread = this.#q("subscription-unread");
+			if (unread) unread.textContent = "";
 			const resend = this.#q("resend-verify");
 			if (resend) resend.hidden = !allowResend;
 			if (msg) this.#say("msg", msg, "error");
@@ -483,6 +506,15 @@ const cardWidth = isCenter ? "max-w-[42rem]" : "max-w-[28rem]";
 
 			const uidEl = this.#q("uid");
 			if (uidEl) uidEl.textContent = String(user.uid);
+
+			const badge = this.#q("subscription-unread");
+			if (badge) {
+				badge.textContent = "";
+				void this.#call<{ uid: number; unread: number }>("/api/me/subscriptions?count=1", {cache:"no-store"}).then(r => {
+					if (!this.isConnected || logged?.hidden || !r.ok || uidEl?.textContent !== String(r.data.uid)) return;
+					badge.textContent = r.data.unread > 0 ? `${r.data.unread} 篇未读` : "";
+				});
+			}
 
 			const accountEl = this.#q("account");
 			if (accountEl) accountEl.textContent = user.account || "—";
@@ -617,6 +649,7 @@ const cardWidth = isCenter ? "max-w-[42rem]" : "max-w-[28rem]";
 				this.#say("me-msg", "退出失败，请重试", "error");
 				return;
 			}
+			resetReading();
 			this.#say("me-msg", "", "");
 			await this.#refresh();
 		}

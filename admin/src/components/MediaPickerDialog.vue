@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import { listMedia, type MediaFile, uploadMediaFiles } from "../lib/media";
+import { listMedia, type MediaFile, registerLink, uploadMediaFiles } from "../lib/media";
 import AppIcon from "./AppIcon.vue";
 import MediaGrid from "./MediaGrid.vue";
 
@@ -29,7 +29,7 @@ const files = ref<MediaFile[]>([]);
 const loading = ref(false);
 const loadError = ref("");
 const query = ref("");
-const origin = ref<"all" | "public" | "content">("all");
+const origin = ref<"all" | MediaFile["origin"]>("all");
 const picked = ref<MediaFile | null>(null);
 const urlText = ref(props.initial);
 const busy = ref(false);
@@ -45,7 +45,7 @@ const depth = computed(
 );
 
 function refFor(file: MediaFile): string {
-	if (file.origin === "public") return file.ref;
+	if (file.origin !== "content") return file.ref;
 	const rel = file.ref.replace(/^\.\//, "");
 	return depth.value > 0 ? `${"../".repeat(depth.value)}${rel}` : `./${rel}`;
 }
@@ -102,7 +102,9 @@ async function doUpload(list: FileList | File[]): Promise<void> {
 		const result = await uploadMediaFiles(batch);
 		const added = [...result.created, ...result.reused];
 		if (added.length > 0) {
-			files.value = [...added, ...files.value];
+			files.value = [...added, ...files.value.filter(old => !added.some(item=>item.path===old.path))];
+			origin.value = "all";
+			query.value = "";
 			picked.value = added[0] ?? null;
 			tab.value = "library";
 		}
@@ -135,11 +137,23 @@ function onPaste(event: ClipboardEvent): void {
 	}
 }
 
-function confirm(): void {
-	const value = selectedRef.value;
-	if (!value) return;
-	emit("select", value);
-	emit("close");
+const linkError=ref("");
+async function confirm(): Promise<void> {
+	let value = selectedRef.value;
+	if (!value || busy.value) return;
+	busy.value=true;
+	linkError.value="";
+	try {
+		if(tab.value==="url" && !/^\/(?!\/)[^\s\\]+$/.test(value) || tab.value!=="url" && picked.value?.origin==="external") {
+			value=(await registerLink(value)).url;
+		}
+		emit("select", value);
+		emit("close");
+	} catch(error) {
+		linkError.value=error instanceof Error ? error.message : "登记外链失败";
+	} finally {
+		busy.value=false;
+	}
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -206,6 +220,8 @@ onBeforeUnmount(() => {
 							<option value="all">全部来源</option>
 							<option value="public">站点静态</option>
 							<option value="content">文章内嵌</option>
+							<option value="blob">个人图片</option>
+							<option value="external">外链</option>
 						</select>
 					</div>
 
@@ -270,12 +286,12 @@ onBeforeUnmount(() => {
 						placeholder="https://… 或 /assets/…"
 					/>
 					<p class="mp-hint">
-						外链不下载、不转存，只登记地址。站点外的图挂了这边也不知道，
-						长期用的图建议传到自己仓库里。
+						HTTPS 外链会登记在你的媒体库。每次选用会计数，站点不转存原图。
 					</p>
 				</template>
 			</div>
 
+			<p role="alert" class="mp-note err" v-if="linkError">{{linkError}}</p>
 			<footer class="mp-foot">
 				<span class="mp-ref" :title="selectedRef">
 					{{ selectedRef || "还没选图片" }}
@@ -287,7 +303,7 @@ onBeforeUnmount(() => {
 					<button
 						type="button"
 						class="btn-primary"
-						:disabled="!selectedRef"
+						:disabled="!selectedRef || busy"
 						@click="confirm"
 					>
 						使用这张

@@ -1,9 +1,11 @@
 import type { SidebarLayoutConfig } from "../types/sidebarConfig";
+import { overrideFor } from "./site-overrides";
+import { buildSidebar, type Structure } from "./structure";
 
 /**
  * 侧边栏布局配置
  */
-export const sidebarLayoutConfig: SidebarLayoutConfig = {
+const baseSidebar: SidebarLayoutConfig = {
 	// 是否启用侧边栏功能
 	enable: true,
 
@@ -338,3 +340,8 @@ export const sidebarLayoutConfig: SidebarLayoutConfig = {
 		},
 	],
 };
+
+export const sidebarLayoutConfig: SidebarLayoutConfig = buildSidebar(
+	baseSidebar,
+	overrideFor<Structure>("structure"),
+);

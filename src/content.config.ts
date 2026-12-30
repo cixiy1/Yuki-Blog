@@ -41,6 +41,10 @@ type PostData = {
 	seriesOrder?: number;
 	/** 所属组织的 slug；空串表示没有归属（老文章就是这种） */
 	org: string;
+	maturity?: "seed" | "growing" | "mature" | "archived";
+	references: string[];
+	projects: string[];
+	translationKey: string;
 	provenance: string | ProvenanceDetail;
 	prevTitle: string;
 	prevSlug: string;
@@ -127,15 +131,15 @@ const postsCollection: ContentCollection<PostData> = defineCollection({
 		comment: z.boolean().optional().default(true),
 		password: z.string().optional().default(""),
 		passwordHint: z.string().optional().default(""),
-		// 写成一句散文也没关系：认不出的值按 public 处理，不让构建直接挂掉
+		// Unknown access modes must never make a private post public.
 		visibility: z
-			.string()
+			.enum(["public", "login", "users"])
 			.optional()
-			.default("public")
-			.transform(
-				(value): PostVisibility =>
-					value === "login" || value === "users" ? value : "public",
-			),
+			.default("public"),
+		maturity: z.enum(["seed", "growing", "mature", "archived"]).optional(),
+		references: z.array(z.string()).optional().default([]),
+		projects: z.array(z.string()).optional().default([]),
+		translationKey: z.string().trim().optional().default(""),
 		visibleTo: z.array(z.string()).optional().default([]),
 		series: z.string().optional().default(""),
 		seriesOrder: z.number().optional(),

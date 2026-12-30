@@ -1,0 +1,34 @@
+---
+import { timelineLabels } from "@/lib/timeline";
+import { getTimeline } from "@/utils/timeline";
+
+interface Props {
+	slug: string;
+}
+const { slug } = Astro.props;
+const group = (await getTimeline()).groups.find((g) => g.key === slug);
+const experiment = { ctm: "ctm", go2: "go2", "north-campus": "north-campus" }[
+	slug
+];
+const history = group?.events.filter((item) => item.kind !== "project") ?? [];
+---
+{group&&<section class="history" data-pagefind-ignore>
+ {experiment&&<a href={"/labs/"+experiment+"/"} class="text-(--btn-content) inline-block mb-4">进入在线实验 ↗</a>}
+ <header><h2>项目时间线</h2><a href={"/timeline/?project="+encodeURIComponent(slug)}>全部记录 ↗</a></header>
+ {history.length===0&&<p class="text-60">{group.events[0].date} · 收录于项目集</p>}
+ {history.slice(0,5).map(entry=><a class="entry" href={entry.href} rel={entry.kind==="post"?undefined:"noopener noreferrer"}>
+  <time datetime={entry.date}>{entry.date}</time>
+  <span>{timelineLabels[entry.kind]}</span>
+  <strong>{entry.title}</strong>
+ </a>)}
+</section>}
+<style>
+.history{border-top:1px solid var(--line-divider);padding:1.35rem 0 1rem;font-size:.92rem;color:var(--content-meta)}
+.history header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem}
+.history h2{font-size:1.15rem;font-weight:650;color:var(--card-text,var(--content-meta))}
+.history .entry{display:grid;grid-template-columns:6.2rem 5.1rem 1fr;align-items:start;gap:.3rem .6rem;margin:.7rem 0}
+.history strong{font-weight:450;overflow-wrap:anywhere}
+.history span,.history time{font-size:.85rem;font-variant-numeric:tabular-nums}
+.history span,.history header a,.history a:hover{color:var(--btn-content)}
+@media(max-width:650px){.history .entry{grid-template-columns:6.2rem 1fr}.history strong{grid-column:1/-1}}
+</style>

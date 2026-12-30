@@ -11,6 +11,8 @@ import type { SessionUser } from "./users";
 
 export interface CollabMember {
 	uid: number;
+	status: "pending" | "active";
+	org_id: number | null;
 	account: string;
 	display_name: string | null;
 	avatar_url: string | null;
@@ -27,17 +29,18 @@ export const COLLAB_LIMIT: number = MAX_MEMBERS;
 export async function listCollaborators(
 	db: D1Database,
 	slug: string,
+	postId: number,
 ): Promise<CollabMember[]> {
 	const rows = await db
 		.prepare(
 			`SELECT c.uid, u.account, u.display_name, u.avatar_url, u.role,
-			        c.invited_by, c.created_at
+			        c.invited_by, c.created_at, c.status,c.org_id
 			   FROM post_collaborators c
 			   JOIN users u ON u.uid = c.uid
-			  WHERE c.slug = ?1 AND c.status = 'active'
+			  WHERE c.slug = ?1 AND c.post_id=?2 AND c.status IN ('pending','active')
 			  ORDER BY c.created_at ASC`,
 		)
-		.bind(slug)
+		.bind(slug, postId)
 		.all<CollabMember>();
 	return rows.results ?? [];
 }
@@ -47,12 +50,13 @@ export async function isCollaborator(
 	db: D1Database,
 	slug: string,
 	uid: number,
+	postId: number,
 ): Promise<boolean> {
 	const row = await db
 		.prepare(
-			"SELECT 1 AS ok FROM post_collaborators WHERE slug = ?1 AND uid = ?2 AND status = 'active'",
+			"SELECT 1 AS ok FROM post_collaborators WHERE slug = ?1 AND uid = ?2 AND post_id=?3 AND status = 'active'",
 		)
-		.bind(slug, uid)
+		.bind(slug, uid, postId)
 		.first<{ ok: number }>();
 	return row !== null;
 }
@@ -64,7 +68,7 @@ export async function collaboratorSlugs(
 ): Promise<Set<string>> {
 	const rows = await db
 		.prepare(
-			"SELECT slug FROM post_collaborators WHERE uid = ?1 AND status = 'active'",
+			"SELECT slug FROM post_collaborators WHERE uid = ?1 AND status = 'active' AND post_id=0",
 		)
 		.bind(uid)
 		.all<{ slug: string }>();
@@ -81,18 +85,18 @@ export async function collaboratorSlugs(
 export async function canEditPost(
 	db: D1Database,
 	user: SessionUser | null,
-	post: { slug: string; ownerUid?: number | null },
+	post: { slug: string; ownerUid?: number | null; postId?: number },
 ): Promise<boolean> {
 	if (!user) return false;
 	if (user.role === "admin") return true;
 	if (post.ownerUid != null && post.ownerUid === user.uid) return true;
-	return await isCollaborator(db, post.slug, user.uid);
+	return await isCollaborator(db, post.slug, user.uid, post.postId ?? 0);
 }
 
 /** 邀请与移除只给作者与管理员：协作者之间互相拉人会让名单失控 */
 export function canManageCollaborators(
 	user: SessionUser | null,
-	post: { slug: string; ownerUid?: number | null },
+	post: { slug: string; ownerUid?: number | null; postId?: number },
 ): boolean {
 	if (!user) return false;
 	if (user.role === "admin") return true;
@@ -116,6 +120,8 @@ export async function addCollaboratorUid(
 	slug: string,
 	uid: number,
 	invitedBy: number,
+	postId: number,
+	orgId: number | null = null,
 ): Promise<AddResult> {
 	const target = await db
 		.prepare(
@@ -126,7 +132,7 @@ export async function addCollaboratorUid(
 	if (!target) return { ok: false, code: "not_found" };
 	if (target.uid === invitedBy) return { ok: false, code: "self" };
 	if (target.status !== "active") return { ok: false, code: "inactive" };
-	return await attach(db, slug, target.uid, invitedBy);
+	return await attach(db, slug, target.uid, invitedBy, postId, orgId);
 }
 
 /**
@@ -140,6 +146,8 @@ export async function addCollaborator(
 	slug: string,
 	account: string,
 	invitedBy: number,
+	postId: number,
+	orgId: number | null = null,
 ): Promise<AddResult> {
 	const target = await db
 		.prepare(
@@ -150,7 +158,7 @@ export async function addCollaborator(
 	if (!target) return { ok: false, code: "not_found" };
 	if (target.uid === invitedBy) return { ok: false, code: "self" };
 	if (target.status !== "active") return { ok: false, code: "inactive" };
-	return await attach(db, slug, target.uid, invitedBy);
+	return await attach(db, slug, target.uid, invitedBy, postId, orgId);
 }
 
 /** 写名单：没有就插入，撤销过的复活，已在名单里返回 exists */
@@ -159,43 +167,30 @@ async function attach(
 	slug: string,
 	uid: number,
 	invitedBy: number,
+	postId: number,
+	orgId: number | null = null,
 ): Promise<AddResult> {
-	const existing = await db
-		.prepare(
-			"SELECT status FROM post_collaborators WHERE slug = ?1 AND uid = ?2",
-		)
-		.bind(slug, uid)
-		.first<{ status: string }>();
-	if (existing?.status === "active") return { ok: false, code: "exists" };
-
-	if (!existing) {
-		const count = await db
-			.prepare(
-				"SELECT COUNT(*) AS total FROM post_collaborators WHERE slug = ?1 AND status = 'active'",
-			)
-			.bind(slug)
-			.first<{ total: number }>();
-		if ((count?.total ?? 0) >= MAX_MEMBERS) {
-			return { ok: false, code: "limit" };
-		}
-		await db
-			.prepare(
-				"INSERT INTO post_collaborators (slug, uid, invited_by) VALUES (?1, ?2, ?3)",
-			)
-			.bind(slug, uid, invitedBy)
-			.run();
-		return { ok: true, uid };
-	}
-
-	await db
-		.prepare(
-			`UPDATE post_collaborators
-			    SET status = 'active', invited_by = ?3, updated_at = datetime('now')
-			  WHERE slug = ?1 AND uid = ?2`,
-		)
-		.bind(slug, uid, invitedBy)
+	const result = await db
+		.prepare(`
+    INSERT INTO post_collaborators(slug,uid,invited_by,post_id,org_id)
+    SELECT ?1,?2,?3,?4,?5 WHERE
+      (?4=0 OR EXISTS(SELECT 1 FROM posts WHERE id=?4 AND slug=?1 AND uid<>?2 AND repo_path LIKE 'inbox/%'))
+      AND (?5 IS NULL OR EXISTS(SELECT 1 FROM org_members WHERE uid=?2 AND org_id=?5))
+      AND (SELECT count(*) FROM post_collaborators WHERE slug=?1 AND post_id=?4 AND status IN ('active','pending'))<?6
+    ON CONFLICT(slug,post_id,uid) DO UPDATE SET status='pending',invited_by=?3,org_id=?5,
+      generation=generation+1,created_at=datetime('now'),updated_at=datetime('now')
+    WHERE status IN ('declined','revoked')
+  `)
+		.bind(slug, uid, invitedBy, postId, orgId, MAX_MEMBERS)
 		.run();
-	return { ok: true, uid };
+	if (result.meta?.changes) return { ok: true, uid };
+	const duplicate = await db
+		.prepare(
+			"SELECT 1 FROM post_collaborators WHERE slug=?1 AND post_id=?2 AND uid=?3 AND status IN ('active','pending')",
+		)
+		.bind(slug, postId, uid)
+		.first();
+	return { ok: false, code: duplicate ? "exists" : "limit" };
 }
 
 /** 撤销：留痕而不是删行，将来要查「谁曾经在这篇上有过权限」还有据可依 */
@@ -203,14 +198,15 @@ export async function removeCollaborator(
 	db: D1Database,
 	slug: string,
 	uid: number,
+	postId: number,
 ): Promise<boolean> {
 	const res = await db
 		.prepare(
 			`UPDATE post_collaborators
 			    SET status = 'revoked', updated_at = datetime('now')
-			  WHERE slug = ?1 AND uid = ?2 AND status = 'active'`,
+			  WHERE slug = ?1 AND uid = ?2 AND post_id=?3 AND status IN ('active','pending')`,
 		)
-		.bind(slug, uid)
+		.bind(slug, uid, postId)
 		.run();
 	return (res.meta?.changes ?? 0) > 0;
 }

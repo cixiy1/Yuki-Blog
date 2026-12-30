@@ -1,0 +1,23 @@
+---
+import { siteConfig } from "@/config";
+import "@/styles/variables.styl";
+---
+{/* Keep standalone views consistent without loading account widgets or analytics. */}
+<script is:inline define:vars={{ color:siteConfig.themeColor, followTheme:siteConfig.card?.followTheme??false }}>
+ (function(){
+  let mode=color.defaultMode;
+  let hue=color.hue;
+  let follow=followTheme;
+  try{
+   mode=localStorage.getItem("theme")||mode;
+   const saved=Number(localStorage.getItem("hue")||hue);
+   if(saved>=0&&saved<=360)hue=saved;
+   const card=localStorage.getItem("cardFollowThemeEnabled");
+   if(card!==null)follow=card==="true";
+  }catch{}
+  const el=document.documentElement;
+  el.style.setProperty("--hue",String(hue));
+  el.classList.toggle("dark",mode==="dark"||(mode==="system"&&matchMedia("(prefers-color-scheme:dark)").matches));
+  document.body.classList.toggle("card-follow-theme-hue",follow);
+ })();
+</script>

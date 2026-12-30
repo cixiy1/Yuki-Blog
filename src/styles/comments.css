@@ -483,3 +483,23 @@
 		height: 0.95rem;
 	}
 }
+
+.yb-c-edit {
+	display: flex;
+	flex-wrap: wrap;
+	gap: .6rem;
+	align-items: center;
+	margin-top: .5rem;
+}
+.yb-c-edit textarea {
+	width: 100%;
+	padding: .65rem;
+	border: 1px solid var(--line-divider);
+	border-radius: .75rem;
+	color: inherit;
+	background: var(--card-bg);
+	resize: vertical;
+}
+.yb-c-edit small {
+	margin-right: auto;
+}

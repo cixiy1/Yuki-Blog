@@ -6,6 +6,7 @@ import { computed } from "vue";
  * 路径统一 24×24 视口、2px 描边，与主站 material-symbols 的视觉重量接近。
  */
 const PATHS: Record<string, string[]> = {
+	link: ["M10 13a5 5 0 0 0 7 .2l3-3a5 5 0 0 0-7-7L11 5","M14 11a5 5 0 0 0-7-.2l-3 3a5 5 0 0 0 7 7l2-2"],
 	overview: ["M3 10.6 12 3l9 7.6", "M5.6 9.4V21h12.8V9.4"],
 	posts: ["M4 20h4.2L19 9.2a2.9 2.9 0 0 0-4.1-4.1L4 15.8V20z"],
 	/** 站点单页：一张带折角的纸 */

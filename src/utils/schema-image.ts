@@ -22,7 +22,7 @@ export async function loadLocalImage(
 	const full = path
 		.normalize(path.join(basePath || "", rel))
 		.replace(/\\/g, "/");
-	const key = `/src/${full}`;
+	const key = `/src/${full.replace(/^\/+/, "")}`;
 	const loader = projectImages[key];
 	if (!loader) {
 		console.error(

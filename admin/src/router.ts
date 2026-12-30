@@ -1,4 +1,4 @@
-import { ref } from "vue";
+import { onBeforeUnmount, ref, type Ref } from "vue";
 
 /**
  * 手写 hash 路由，不引 vue-router：
@@ -7,8 +7,13 @@ import { ref } from "vue";
 export type RouteName =
 	| "overview"
 	| "posts"
+	| "library"
 	| "all-posts"
 	| "post-edit"
+	| "dynamic"
+	| "projects"
+	| "deployments"
+	| "insights"
 	| "pages"
 	| "page-edit"
 	| "series"
@@ -38,8 +43,13 @@ export interface Route {
 const ROUTES: RouteName[] = [
 	"overview",
 	"posts",
+	"library",
 	"all-posts",
 	"post-edit",
+	"dynamic",
+	"projects",
+	"deployments",
+	"insights",
 	"pages",
 	"series",
 	"components",
@@ -99,8 +109,29 @@ function parse(hash: string): Route {
 
 export const route = ref<Route>(parse(location.hash));
 
-window.addEventListener("hashchange", () => {
-	route.value = parse(location.hash);
+let dirty: Ref<boolean> | undefined;
+export function guardChanges(source: Ref<boolean>): void {
+	dirty = source;
+	function check(event: BeforeUnloadEvent): void {
+		if (!source.value) return;
+		event.preventDefault();
+		event.returnValue = true;
+	}
+	window.addEventListener("beforeunload", check);
+	onBeforeUnmount(() => {
+		if (dirty === source) dirty = undefined;
+		window.removeEventListener("beforeunload", check);
+	});
+}
+
+window.addEventListener("hashchange", (event) => {
+	const next = parse(location.hash);
+	if (dirty?.value && (route.value.name !== "settings" || next.name !== "settings")
+		&& !confirm("还有未保存的修改，确定离开？")) {
+		history.replaceState(null, "", event.oldURL);
+		return;
+	}
+	route.value = next;
 });
 
 /** 页内跳转。空 hash 时不会触发 hashchange，所以手动同步一次 */

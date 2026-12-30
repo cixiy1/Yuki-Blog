@@ -90,8 +90,15 @@ const labelClass = "mb-1.5 block text-xs font-medium text-75";
 							class={inputClass}
 							placeholder="https://… 或 /assets/images/avatar.png"
 						/>
-						<p class="mt-1.5 text-[11px] leading-relaxed text-50">
-							支持 https 图片链接；站内图片填以 / 开头的路径。留空则用昵称首字。
+						<div class="mt-2 flex flex-wrap gap-3 text-sm text-(--primary)">
+							<label class="cursor-pointer focus-within:underline">
+								上传头像
+								<input type="file" data-avatar-upload class="sr-only" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" />
+							</label>
+							<button data-avatar-open type="button">从媒体库选择</button>
+						</div>
+						<p class="mt-1.5 text-[11px] leading-relaxed text-50" data-avatar-note role="status">
+							上传后图片会存入个人媒体库并生成公开地址。头像居中裁切，留空时显示昵称首字。
 						</p>
 					</div>
 				</div>
@@ -119,6 +126,11 @@ const labelClass = "mb-1.5 block text-xs font-medium text-75";
 						class:list={[inputClass, "resize-y"]}
 						placeholder="一句话介绍自己，可留空"></textarea>
 				</div>
+
+				<label class="flex items-center gap-2 text-sm text-75">
+					<input type="checkbox" data-role="reply-mail" />
+					有人回复我的评论时，向已验证的邮箱发送提醒
+				</label>
 
 				<dl
 					class="divide-y divide-(--line-divider) rounded-xl border border-(--line-divider) px-4 text-sm"
@@ -312,6 +324,13 @@ const labelClass = "mb-1.5 block text-xs font-medium text-75";
 			</section>
 		</section>
 	</div>
+	<dialog data-avatar-library aria-label="从媒体库选择头像" class="m-auto w-[min(92vw,36rem)] rounded-2xl bg-(--card-bg) p-5 text-90 backdrop:bg-black/40">
+		<div class="mb-3 flex items-center justify-between">
+			<strong>选择头像</strong><button type="button" class="text-sm text-75">关闭</button>
+		</div>
+		<input class={inputClass} type="search" placeholder="按文件名搜索" aria-label="搜索图片" />
+		<div class="mt-3 grid max-h-[55vh] grid-cols-3 gap-3 overflow-auto sm:grid-cols-5" data-images></div>
+	</dialog>
 </profile-editor>
 
 <style>
@@ -321,6 +340,7 @@ const labelClass = "mb-1.5 block text-xs font-medium text-75";
 </style>
 
 <script>
+	import {setupAvatarPicker} from "./avatar-picker";
 	import {
 		type ApiResult,
 		failureText,
@@ -339,6 +359,7 @@ const labelClass = "mb-1.5 block text-xs font-medium text-75";
 		display_name: string;
 		avatar_url: string | null;
 		bio: string | null;
+		reply_mail: number;
 		email_verified: number;
 		/** 0 表示纯 GitHub 登录、没有本地密码，换邮箱时不要求填密码 */
 		has_password?: number;
@@ -384,6 +405,7 @@ const labelClass = "mb-1.5 block text-xs font-medium text-75";
 		private emailSaveBtn!: HTMLButtonElement;
 		/** 当前邮箱：新地址填成一样就没必要发信 */
 		private currentEmail = "";
+		private replyMail!: HTMLInputElement;
 		private hasPassword = true;
 
 		connectedCallback(): void {
@@ -392,6 +414,7 @@ const labelClass = "mb-1.5 block text-xs font-medium text-75";
 			this.profileForm = this.querySelector(
 				'[data-role="profile-form"]',
 			) as HTMLFormElement;
+			this.replyMail = this.querySelector('[data-role="reply-mail"]') as HTMLInputElement;
 			this.inputAvatar = this.querySelector(
 				'[data-role="avatar"]',
 			) as HTMLInputElement;
@@ -450,6 +473,7 @@ const labelClass = "mb-1.5 block text-xs font-medium text-75";
 				// 地址写错或图挂了：收起图片，露出底下的首字
 				this.preview.hidden = true;
 			});
+			setupAvatarPicker(this,this.inputAvatar);
 			this.inputAvatar?.addEventListener("input", () => {
 				this.paintAvatar(this.inputAvatar.value.trim() || null);
 			});
@@ -488,6 +512,7 @@ const labelClass = "mb-1.5 block text-xs font-medium text-75";
 
 			this.inputName.value = user.display_name ?? "";
 			this.inputAvatar.value = user.avatar_url ?? "";
+			this.replyMail.checked = user.reply_mail === 1;
 			this.inputBio.value = user.bio ?? "";
 			this.paintAvatar(user.avatar_url);
 
@@ -550,6 +575,7 @@ const labelClass = "mb-1.5 block text-xs font-medium text-75";
 						display_name: name,
 						avatar_url: this.inputAvatar.value.trim(),
 						bio: this.inputBio.value,
+						reply_mail:this.replyMail.checked,
 					}),
 				},
 			);
@@ -568,6 +594,7 @@ const labelClass = "mb-1.5 block text-xs font-medium text-75";
 			const user = result.data.user;
 			this.inputName.value = user.display_name;
 			this.inputAvatar.value = user.avatar_url ?? "";
+			this.replyMail.checked = user.reply_mail === 1;
 			this.inputBio.value = user.bio ?? "";
 			this.paintAvatar(user.avatar_url);
 			say(this.msg, "资料已保存", "ok");

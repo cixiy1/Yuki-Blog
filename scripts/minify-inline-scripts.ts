@@ -10,8 +10,9 @@ import { resolveSiteRoot } from "./site-root";
 // Cloudflare Pages 上产物在 dist/client，本地在 dist，统一对准真实根目录
 const DIST_DIR = resolveSiteRoot();
 
-// <script ...>...</script>，惰性匹配内容，属性里不允许出现 >
-const SCRIPT_RE = /<script([^>]*)>([\s\S]*?)<\/script>/gi;
+// iframe 的 srcdoc 可以包含已做属性转义的内联脚本。整段跳过，避免改写其源码。
+const SCRIPT_RE =
+	/<iframe\b(?:"[^"]*"|'[^']*'|[^"'>])*>|<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
 
 // 只碰这几种 type（空 type 就是普通 JS）
 const JS_TYPES = new Set([
@@ -70,7 +71,7 @@ async function main() {
 		const output = html.replace(
 			SCRIPT_RE,
 			(whole, attrs: string, code: string) => {
-				if (!shouldMinify(attrs)) return whole;
+				if (attrs === undefined || !shouldMinify(attrs)) return whole;
 				const minified = minifyInline(code, file);
 				if (minified === code) return whole;
 				scriptCount++;

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { formatBytes, type MediaFile } from "../lib/media";
 
 /** 媒体库与选择器共用的一套网格：卡片只有一像素描边，不铺灰底 */
@@ -9,6 +9,12 @@ const props = defineProps<{
 	/** 站点其它位置引用不了「文章内嵌图」，这些卡片置灰 */
 	disableContent?: boolean;
 }>();
+
+const page = ref(1);
+const size = 36;
+const pages = computed(() => Math.max(1, Math.ceil(props.files.length / size)));
+const slice = computed(() => props.files.slice((page.value-1)*size, page.value*size));
+watch(() => props.files, () => { page.value = 1; });
 
 const emit = defineEmits<{ pick: [file: MediaFile] }>();
 
@@ -95,7 +101,7 @@ function badge(file: MediaFile): string {
 <template>
 	<div class="mg-grid">
 		<button
-			v-for="file in files"
+			v-for="file in slice"
 			:key="file.path"
 			type="button"
 			class="mg-card"
@@ -109,7 +115,7 @@ function badge(file: MediaFile): string {
 					v-if="!broken.has(file.path)"
 					:src="thumbSrc(file)"
 					:alt="file.name"
-					loading="lazy"
+					loading="lazy" referrerpolicy="no-referrer"
 					decoding="async"
 					@load="onThumbLoad(file)"
 					@error="onThumbError(file)"
@@ -120,14 +126,22 @@ function badge(file: MediaFile): string {
 			<span class="mg-name">{{ file.name }}</span>
 			<span class="mg-meta">
 				<span class="mg-ext">{{ file.ext }}</span>
-				<span class="mg-size">{{ formatBytes(file.bytes) }}</span>
+				<span class="mg-size">{{ file.origin==="external" ? `选用 ${file.uses} 次` : formatBytes(file.bytes) }}</span>
+				<span v-if="file.origin==='external'" class="mg-tag">外链</span>
+				<span v-if="file.origin==='blob'" class="mg-tag">个人图片</span>
 				<span v-if="file.origin === 'content'" class="mg-tag">文章内嵌</span>
 			</span>
 		</button>
 	</div>
+	<nav v-if="pages > 1" class="pager" aria-label="图片分页">
+		<button type="button" class="btn-regular" :disabled="page===1" @click="page--">上一页</button>
+		<span>{{page}} / {{pages}}</span>
+		<button type="button" class="btn-regular" :disabled="page===pages" @click="page++">下一页</button>
+	</nav>
 </template>
 
 <style scoped>
+.pager { display:flex;align-items:center;justify-content:center;gap:1rem;margin-top:1rem;font-size:.85rem; }
 .mg-grid {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));

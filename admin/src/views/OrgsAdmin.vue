@@ -13,6 +13,7 @@ import AppIcon from "../components/AppIcon.vue";
 import EmptyState from "../components/EmptyState.vue";
 import LoadingState from "../components/LoadingState.vue";
 import PageHeader from "../components/PageHeader.vue";
+import {api} from "../lib/api";
 import { isAdmin, user } from "../lib/auth";
 import {
 	acceptInvite,
@@ -137,6 +138,17 @@ async function openOrg(id: number): Promise<void> {
 watch(selectedId, (id) => {
 	if (id) void openOrg(id);
 });
+
+async function reviewAction(action:string){
+ const id=detail.value?.org.id;
+ if(!id||saving.value)return;
+ saving.value=true;
+ try{
+  await api.post(`/api/orgs/${id}/review-access`,{action});
+  await openOrg(id);
+  notice.value=action==="request"?"已提交组织审核权限申请。":"审核权限已更新。";
+ }catch(e){error.value=e instanceof Error?e.message:"操作失败";}finally{saving.value=false;}
+}
 
 async function doCreate(): Promise<void> {
 	saving.value = true;
@@ -510,7 +522,19 @@ const meUid = computed(() => user.value?.uid ?? 0);
 							</p>
 						</div>
 
-						<div class="orgs-card">
+						<div class="orgs-card" v-if="detail.canManage">
+              <h2>组织审核 · {{ detail.org.can_review?"已授权":detail.org.review_requested?"等待站点管理员处理":"未授权" }}</h2>
+              <p class="orgs-sub">获批后，组织主人和管理员可处理本组成员已送审的本组稿件，不能审核自己撰写或参与协作的稿件。</p>
+              <div class="orgs-actions">
+              <button class="btn-primary" v-if="!detail.org.can_review && !detail.org.review_requested" :disabled="saving" @click="reviewAction('request')">申请审核权限</button>
+              <template v-if="isAdmin && detail.org.review_requested">
+              <button class="btn-primary" :disabled="saving" @click="reviewAction('approve')">批准申请</button>
+              <button class="btn-ghost" :disabled="saving" @click="reviewAction('decline')">驳回</button>
+              </template>
+              <button class="btn-ghost" v-if="isAdmin && detail.org.can_review" :disabled="saving" @click="reviewAction('revoke')">撤销授权</button>
+              </div>
+              </div>
+              <div class="orgs-card">
 							<h2>
 								成员 <span class="orgs-count">{{ detail.members.length }} / {{ detail.limit }}</span>
 							</h2>

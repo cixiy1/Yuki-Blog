@@ -1,0 +1,8 @@
+---
+import Annotations from "@/components/user/Annotations.svelte";
+import KnowledgeLayout from "@/layouts/KnowledgeLayout.astro";
+---
+<KnowledgeLayout title="批注与勘误" current="me/annotations" description="查看引用位置，跟进批注和勘误的处理进度">
+ <meta slot="head" name="robots" content="noindex, nofollow"/>
+ <Annotations client:load/>
+</KnowledgeLayout>

@@ -23,8 +23,7 @@ import raw from "../../config/site.json";
  * 几个约定：
  *  - 文件始终存在（默认只有 `_comment`），不做条件导入，构建不会因文件缺失而挂
  *  - `_comment` 是给人看的，各模块取值时已被过滤掉
- *  - 导航、侧栏这类结构项没有纳入：它们改的是路由与组件清单，
- *    在 JSON 里表达不清楚，真要动还是改代码
+ *  - structure 保存导航、书签和侧栏的可编辑字段，组件内部参数继续取各自模块默认值
  */
 const doc = raw as Record<string, unknown>;
 
@@ -36,6 +35,7 @@ export type ConfigNamespace =
 	| "friends"
 	| "banner"
 	| "announcement"
+	| "structure"
 	| "sponsor";
 
 /** 某个命名空间的原始覆盖内容；不存在时返回空对象 */

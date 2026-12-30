@@ -1,0 +1,10 @@
+---
+import Timeline from "@/components/knowledge/Timeline.svelte";
+import KnowledgeLayout from "@/layouts/KnowledgeLayout.astro";
+import { getTimeline } from "@/utils/timeline";
+
+const { events, groups } = await getTimeline();
+---
+<KnowledgeLayout current="timeline" title="时间轴" description="按年份回顾文章、项目与技术记录，查看项目版本与开发日志。">
+ <Timeline {events} {groups} client:load/>
+</KnowledgeLayout>

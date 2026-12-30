@@ -28,7 +28,7 @@ export interface ProtectedPostsPayload {
 
 export async function GET(): Promise<Response> {
 	const posts = await getPostsForPaths();
-	const map: Record<string, ProtectedPost> = {};
+	const map: Record<string, ProtectedPost> = Object.create(null);
 
 	for (const post of posts) {
 		if (post.data.visibility === "public") continue;
@@ -73,8 +73,7 @@ export async function GET(): Promise<Response> {
 	return new Response(JSON.stringify(payload), {
 		headers: {
 			"content-type": "application/json; charset=utf-8",
-			// 构建产物每次部署都会换文件，但同名路径会被 CDN 缓存，给个短缓存
-			"cache-control": "public, max-age=60",
+			"cache-control": "private, no-store",
 		},
 	});
 }

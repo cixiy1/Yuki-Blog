@@ -72,9 +72,30 @@ function handleResultClick(event: Event, url: string) {
 
 onMount(() => {
 	const element = panel();
-	element?.addEventListener(FLOATING_PANEL_CLOSE_EVENT, search.cancel);
+	const forget = () => search.submit("");
+	const refresh = () => {
+		if (document.hidden) {
+			forget();
+		} else if (
+			keyword.trim() &&
+			!element?.classList.contains("float-panel-closed")
+		) {
+			search.submit(keyword, 0);
+		}
+	};
+	element?.addEventListener(FLOATING_PANEL_CLOSE_EVENT, forget);
+	document.addEventListener("visibilitychange", refresh);
+	window.addEventListener("pagehide", forget);
+	window.addEventListener("pageshow", refresh);
+	const timer = setInterval(() => {
+		if (state.status === "ready") refresh();
+	}, 60_000);
 	return () => {
-		element?.removeEventListener(FLOATING_PANEL_CLOSE_EVENT, search.cancel);
+		clearInterval(timer);
+		element?.removeEventListener(FLOATING_PANEL_CLOSE_EVENT, forget);
+		document.removeEventListener("visibilitychange", refresh);
+		window.removeEventListener("pagehide", forget);
+		window.removeEventListener("pageshow", refresh);
 		search.cancel();
 	};
 });
@@ -189,6 +210,8 @@ top-20 left-4 md:left-[unset] right-4 shadow-2xl rounded-2xl p-2"
             {i18n(I18nKey.searchTypeSomething)}
         </div>
     {/if}
+    <a class="block px-3 py-3 text-sm text-(--btn-content) hover:underline" href={getSearchUrl(keyword)}
+       on:click={(e) => handleResultClick(e, getSearchUrl(keyword))}>按段落搜索与提问 ↗</a>
 </div>
 
 <style>

@@ -14,7 +14,11 @@ export interface MediaFile {
 	url: string;
 	/** 写进正文或 frontmatter 的引用 */
 	ref: string;
-	origin: "public" | "content";
+	origin: "public" | "content" | "blob" | "external";
+	uses?:number;
+	id?:number;
+	width?:number;
+	height?:number;
 	name: string;
 	bytes: number;
 	ext: string;
@@ -43,6 +47,15 @@ export async function listMedia(refresh = false): Promise<MediaIndex> {
 		generated: data.generated ?? 0,
 		live: data.live === true,
 	};
+}
+
+export async function registerLink(url: string): Promise<MediaFile> {
+	const { entry } = await api.post<{entry:MediaFile}>("/api/media/external", { url });
+	return entry;
+}
+
+export async function forgetLink(id:number):Promise<void>{
+	await api.delete(`/api/media/external/${id}`);
 }
 
 interface UploadResponse {

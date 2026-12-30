@@ -1,0 +1,10 @@
+---
+import Garden from "@/components/knowledge/Garden.svelte";
+import KnowledgeLayout from "@/layouts/KnowledgeLayout.astro";
+import { getGarden } from "@/utils/garden";
+
+const graph = await getGarden();
+---
+<KnowledgeLayout current="garden" title="数字花园" description="按研究阶段、引用与标签浏览公开文章。" wide>
+ <Garden {graph} client:load/>
+</KnowledgeLayout>

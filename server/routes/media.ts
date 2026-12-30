@@ -7,11 +7,18 @@ import {
 	type IncomingFile,
 	MAX_UPLOAD_BYTES,
 	MAX_UPLOAD_FILES,
+	type MediaEntry,
 	readMediaIndex,
 	replaceMedia,
 	resolveGithubToken,
+	sniffImageMime,
 	uploadMedia,
 } from "../lib/media-store";
+import {
+	externalImage,
+	personalMedia,
+	trackImage,
+} from "../lib/personal-media";
 import { requireAuth, requireRole } from "../middleware/auth";
 import { requireJsonBody, sameOriginGuard } from "../middleware/guard";
 import type { AppEnv } from "../types";
@@ -81,6 +88,8 @@ media.post("/", requireAuth, requireJsonBody, sameOriginGuard, async (c) => {
 		);
 	}
 
+	if (sniffImageMime(bytes) !== mime)
+		return c.json({ error: "bad_image", message: "图片内容和类型不符" }, 415);
 	const digest = await sha256HexBytes(bytes);
 
 	// 同一个人重复上传同一张图时直接复用，省一次写
@@ -108,6 +117,12 @@ media.post("/", requireAuth, requireJsonBody, sameOriginGuard, async (c) => {
 		return c.json({ error: "insert_failed", message: "保存失败，请重试" }, 500);
 	}
 
+	await writeAudit(c.env.DB, {
+		actorUid: user.uid,
+		action: "media.upload",
+		target: `/api/media/${created.id}`,
+		detail: { count: 1 },
+	});
 	return c.json(
 		{ media: { ...created, url: `/api/media/${created.id}` }, reused: false },
 		201,
@@ -136,11 +151,35 @@ function asStatus(status: number): KnownHttp {
  * `?refresh=1` 现拉一次 GitHub 目录树，用来在上传后不重新构建就看到新图；
  * 这条要走令牌，只给管理员。
  */
+async function recordMedia(
+	db: D1Database,
+	entries: MediaEntry[],
+	deleted?: string,
+): Promise<void> {
+	const now = Date.now();
+	const save = (path: string, entry: MediaEntry | null) =>
+		db
+			.prepare(
+				"INSERT OR REPLACE INTO media_changes(path,entry,changed_at) VALUES(?1,?2,?3)",
+			)
+			.bind(path, entry ? JSON.stringify(entry) : null, now);
+	await db.batch([
+		db
+			.prepare("DELETE FROM media_changes WHERE changed_at<?1")
+			.bind(now - 7 * 86400000),
+		...(deleted ? [save(deleted, null)] : []),
+		...entries.map((entry) => save(entry.path, entry)),
+	]);
+}
+
 media.get("/library", requireAuth, async (c) => {
 	const user = c.get("user");
 	if (!user) return c.json({ error: "unauthorized", message: "请先登录" }, 401);
 
-	const index = await readMediaIndex(c.env.ASSETS);
+	const [index, personal] = await Promise.all([
+		readMediaIndex(c.env.ASSETS),
+		personalMedia(c.env.DB, user.uid),
+	]);
 
 	if (c.req.query("refresh") === "1") {
 		if (user.role !== "admin") {
@@ -163,16 +202,38 @@ media.get("/library", requireAuth, async (c) => {
 				502,
 			);
 		}
+		const dimensions = new Map(index.files.map((file) => [file.path, file]));
 		live.entries.sort((a, b) => b.path.localeCompare(a.path));
 		return c.json({
-			files: live.entries,
+			files: [
+				...personal,
+				...live.entries.map((file) => ({
+					...dimensions.get(file.path),
+					...file,
+				})),
+			],
 			refs: index.refs,
 			generated: Date.now(),
 			live: true,
 		});
 	}
 
-	return c.json({ ...index, live: false });
+	const overrides = await c.env.DB.prepare(
+		"SELECT path,entry FROM media_changes WHERE changed_at>=?1 ORDER BY changed_at DESC",
+	)
+		.bind(Math.max(index.generated - 300000, Date.now() - 7 * 86400000))
+		.all<{ path: string; entry: string | null }>();
+	const files = new Map(index.files.map((file) => [file.path, file]));
+	for (const change of overrides.results ?? []) {
+		if (!change.entry) files.delete(change.path);
+		else if (!files.has(change.path))
+			files.set(change.path, JSON.parse(change.entry) as MediaEntry);
+	}
+	return c.json({
+		...index,
+		files: [...personal, ...[...files.values()].sort((a, b) => b.at - a.at)],
+		live: false,
+	});
 });
 
 /**
@@ -270,6 +331,7 @@ media.post(
 			);
 		}
 
+		await recordMedia(c.env.DB, [...result.created, ...result.reused]);
 		await writeAudit(c.env.DB, {
 			actorUid: user.uid,
 			action: "media.upload",
@@ -332,6 +394,7 @@ media.delete(
 			);
 		}
 
+		await recordMedia(c.env.DB, [], path);
 		await writeAudit(c.env.DB, {
 			actorUid: user.uid,
 			action: "media.delete",
@@ -413,6 +476,7 @@ media.post(
 			);
 		}
 
+		if (result.entry) await recordMedia(c.env.DB, [result.entry], path);
 		await writeAudit(c.env.DB, {
 			actorUid: user.uid,
 			action: "media.replace",
@@ -447,6 +511,61 @@ function toBytes(value: unknown): Uint8Array | null {
 	if (Array.isArray(value)) return Uint8Array.from(value as number[]);
 	return null;
 }
+
+media.post(
+	"/external",
+	requireAuth,
+	requireJsonBody,
+	sameOriginGuard,
+	async (c) => {
+		const user = c.get("user");
+		if (!user) return c.json({ error: "unauthorized" }, 401);
+		const body = await c.req.json().catch(() => null);
+		const url = externalImage(body?.url);
+		if (!url)
+			return c.json(
+				{ error: "bad_url", message: "请输入不带账号密码的 HTTPS 图片链接" },
+				400,
+			);
+		const entry = await trackImage(c.env.DB, user.uid, url);
+		if (!entry)
+			return c.json(
+				{
+					error: "too_many",
+					message: "已登记 1000 个外链，请先移除不用的条目",
+				},
+				409,
+			);
+		await writeAudit(c.env.DB, {
+			actorUid: user.uid,
+			action: "media.link",
+			target: `link/${entry.id}`,
+			detail: { count: entry.uses },
+		});
+		return c.json({ entry });
+	},
+);
+
+media.delete("/external/:id", requireAuth, sameOriginGuard, async (c) => {
+	const user = c.get("user");
+	if (!user) return c.json({ error: "unauthorized" }, 401);
+	const id = Number(c.req.param("id"));
+	if (!Number.isSafeInteger(id) || id < 1)
+		return c.json({ error: "bad_id" }, 400);
+	const result = await c.env.DB.prepare(
+		"DELETE FROM media_links WHERE id=?1 AND uid=?2 RETURNING id",
+	)
+		.bind(id, user.uid)
+		.first();
+	if (!result)
+		return c.json({ error: "missing", message: "找不到这条外链" }, 404);
+	await writeAudit(c.env.DB, {
+		actorUid: user.uid,
+		action: "media.unlink",
+		target: `link/${id}`,
+	});
+	return c.json({ ok: true });
+});
 
 media.get("/:id", async (c) => {
 	const id = Number(c.req.param("id"));

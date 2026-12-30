@@ -74,7 +74,20 @@ function pagesSpec(): Spec {
  * 可配置字段白名单。不在表里的键一律拒绝——这是防止管理端写进
  * 一份「看起来能合进去、实际没人读」的脏配置，也防止误改到结构字段。
  */
+const trackingMode: Spec = { t: "enum", values: ["static", "dynamic"] };
+const accountId: Spec = { t: "string", max: 80 };
 const SITE_SPEC: Record<string, Spec> = {
+	bangumi: { t: "obj", fields: { userId: accountId, mode: trackingMode } },
+	bilibili: { t: "obj", fields: { uid: accountId } },
+	vndb: {
+		t: "obj",
+		fields: {
+			userId: accountId,
+			mode: trackingMode,
+			downloadCovers: { t: "bool" },
+		},
+	},
+	mal: { t: "obj", fields: { username: accountId } },
 	title: { t: "string", max: 120 },
 	subtitle: { t: "string", max: 120 },
 	description: { t: "string", max: 300 },
@@ -299,7 +312,80 @@ const SPONSOR_SPEC: Record<string, Spec> = {
  * 这样 `config/site.json` 就是「一份文档、几个分区」，发布时整份写进仓库，
  * 构建时每个模块各取自己的分区，互不干扰。
  */
+const shortText: Spec = { t: "string", max: 100 };
+const address: Spec = { t: "string", max: 1500 };
+const yesNo: Spec = { t: "bool" };
+const sidebarSpec: Spec = {
+	t: "list",
+	maxItems: 40,
+	fields: {
+		type: {
+			t: "enum",
+			values: [
+				"profile",
+				"announcement",
+				"categories",
+				"tags",
+				"sidebarToc",
+				"advertisement",
+				"stats",
+				"calendar",
+				"music",
+				"siteInfo",
+				"postStats",
+				"dynamic",
+				"friends",
+			],
+		},
+		enable: yesNo,
+		sticky: yesNo,
+		showTitle: yesNo,
+		showOnPostPage: yesNo,
+		source: { t: "number", min: 0, max: 40 },
+	},
+};
+const bookmarkFields: Record<string, Spec> = {
+	icon: address,
+	desc: { t: "string", max: 500 },
+	weight: { t: "number", min: 0, max: 9999 },
+	enabled: yesNo,
+};
 export const CONFIG_SPEC: Record<string, Spec> = {
+	structure: {
+		t: "obj",
+		fields: {
+			navigation: {
+				t: "list",
+				maxItems: 120,
+				fields: {
+					parent: shortText,
+					name: shortText,
+					url: address,
+					icon: shortText,
+					external: yesNo,
+					pageKey: shortText,
+				},
+			},
+			left: sidebarSpec,
+			right: sidebarSpec,
+			mobile: sidebarSpec,
+			groups: {
+				t: "list",
+				maxItems: 80,
+				fields: { id: shortText, name: shortText, ...bookmarkFields },
+			},
+			bookmarks: {
+				t: "list",
+				maxItems: 600,
+				fields: {
+					group: shortText,
+					title: shortText,
+					url: address,
+					...bookmarkFields,
+				},
+			},
+		},
+	},
 	site: { t: "obj", fields: SITE_SPEC },
 	profile: { t: "obj", fields: PROFILE_SPEC },
 	music: { t: "obj", fields: MUSIC_SPEC },
@@ -322,11 +408,72 @@ export interface ConfigCheck {
 export function checkConfig(input: unknown): ConfigCheck {
 	const issues: string[] = [];
 	const value = walk(input, { t: "obj", fields: CONFIG_SPEC }, "", issues);
+	if (issues.length === 0)
+		checkStructure(value as Record<string, unknown>, issues);
 	return {
 		ok: issues.length === 0,
 		value: (value as Record<string, unknown> | undefined) ?? {},
 		issues,
 	};
+}
+
+function checkStructure(
+	values: Record<string, unknown>,
+	issues: string[],
+): void {
+	const area = values?.structure as
+		| Record<string, Record<string, unknown>[]>
+		| undefined;
+	const nav = area?.navigation ?? [];
+	const parents = new Set<string>();
+	for (const row of nav)
+		if (!row.parent) {
+			if (parents.has(String(row.name))) issues.push("一级导航名称不能重复");
+			parents.add(String(row.name));
+		}
+	const safe = (s: unknown) =>
+		typeof s === "string" &&
+		!/[\s\\]/.test(s) &&
+		(/^\/(?!\/)/.test(s) || (/^https?:\/\//i.test(s) && URL.canParse(s)));
+	for (const row of nav) {
+		if (!row.name || (!safe(row.url) && row.url !== "#"))
+			issues.push("导航需填写名称和有效地址");
+		if (row.parent && !parents.has(String(row.parent)))
+			issues.push("导航的上级名称不存在");
+	}
+	const ids = new Set<string>();
+	for (const row of area?.groups ?? []) {
+		if (
+			!row.name ||
+			typeof row.id !== "string" ||
+			!/^[\w-]+$/.test(row.id) ||
+			ids.has(row.id)
+		)
+			issues.push("书签分组名或编号无效，编号须唯一");
+		ids.add(String(row.id));
+	}
+	for (const row of area?.bookmarks ?? []) {
+		if (
+			!row.title ||
+			!safe(row.url) ||
+			!row.group ||
+			(area?.groups && !ids.has(String(row.group)))
+		)
+			issues.push("书签需填写标题、有效链接和已有分组编号");
+	}
+	for (const key of ["left", "right", "mobile"])
+		for (const row of area?.[key] ?? [])
+			if (!row.type || typeof row.enable !== "boolean")
+				issues.push("请选择侧栏组件类型和启用状态");
+	const friends = values?.friends as
+		| { links?: Record<string, unknown>[] }
+		| undefined;
+	for (const row of friends?.links ?? [])
+		if (
+			row.enabled &&
+			(!row.title || !safe(row.siteurl) || (row.imgurl && !safe(row.imgurl)))
+		)
+			issues.push("启用友链前需填写站点名和有效链接");
 }
 
 function walk(
@@ -366,7 +513,9 @@ function walk(
 		for (const [key, child] of Object.entries(
 			node as Record<string, unknown>,
 		)) {
-			const sub = spec.fields[key];
+			const sub = Object.hasOwn(spec.fields, key)
+				? spec.fields[key]
+				: undefined;
 			const where = path ? `${path}.${key}` : key;
 			if (!sub) {
 				issues.push(`${where} 不在可配置范围内`);

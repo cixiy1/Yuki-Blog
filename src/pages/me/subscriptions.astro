@@ -1,0 +1,8 @@
+---
+import Subscriptions from "@/components/user/Subscriptions.svelte";
+import KnowledgeLayout from "@/layouts/KnowledgeLayout.astro";
+---
+<KnowledgeLayout title="订阅中心" current="me/subscriptions" description="按作者、专题或标签订阅文章，查看站内更新">
+ <meta slot="head" name="robots" content="noindex, nofollow"/>
+ <Subscriptions client:load/>
+</KnowledgeLayout>

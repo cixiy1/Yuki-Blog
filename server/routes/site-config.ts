@@ -1,10 +1,12 @@
 import { Hono } from "hono";
+import siteFile from "../../config/site.json";
 import { writeAudit } from "../lib/audit";
 import { putRepoFile } from "../lib/github-contents";
 import { sendTestMail } from "../lib/mail";
 import { mailSettingsView, writeMailSettings } from "../lib/mail-config";
 import { publicOrigin } from "../lib/origin";
 import {
+	CONFIG_NAMESPACES,
 	checkConfig,
 	clearSecret,
 	KEY_DRAFT,
@@ -53,7 +55,16 @@ siteConfig.get("/site-config", async (c) => {
 });
 
 const admin = new Hono<AppEnv>();
-admin.use("*", requireRole("admin"));
+// 限定到本站设置路由，避免 Hono 将权限守卫扩散到同前缀的审核接口。
+for (const path of [
+	"/site-config",
+	"/site-config/*",
+	"/secrets",
+	"/mail-config",
+	"/mail-test",
+]) {
+	admin.use(path, requireRole("admin"));
+}
 
 /** 草稿 + 已发布 + 最近版本，一次性给管理端渲染用 */
 admin.get("/site-config", async (c) => {
@@ -91,7 +102,10 @@ admin.get("/site-config", async (c) => {
 		  WHERE commit_sha IS NOT NULL
 		  ORDER BY id DESC LIMIT 1`,
 	).first<{ snapshot: string }>();
-	let repo: ConfigMap | null = null;
+	const fileConfig = Object.fromEntries(
+		Object.entries(siteFile).filter(([key]) => CONFIG_NAMESPACES.includes(key)),
+	);
+	let repo: ConfigMap | null = fileConfig;
 	if (repoRow?.snapshot) {
 		try {
 			repo = JSON.parse(repoRow.snapshot) as ConfigMap;
@@ -247,7 +261,7 @@ admin.post("/site-config/publish", sameOriginGuard, async (c) => {
 	// `_comment` 只写进仓库文件（给人看的），不进 D1 草稿——否则过不了白名单校验
 	const fileDoc = {
 		_comment:
-			"管理端「站点设置」发布时整体覆盖本文件。各分区留空即使用 src/config 里的默认值。分区：site / profile / music / friends / banner / announcement / sponsor",
+			"管理端「站点设置」发布时整体覆盖本文件。各分区留空即使用 src/config 里的默认值。分区：site / profile / music / friends / banner / announcement / sponsor / structure",
 		...draft,
 	};
 	const content = `${JSON.stringify(fileDoc, null, "\t")}\n`;

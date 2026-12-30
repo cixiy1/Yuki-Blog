@@ -1,11 +1,18 @@
 ---
 import { Icon } from "astro-icon/components";
+import { orgNameOf } from "@/config/orgConfig";
 import I18nKey from "@/i18n/i18nKey";
 import { i18n } from "@/i18n/translation";
 import MainGridLayout from "@/layouts/MainGridLayout.astro";
-import { getCategoryList } from "@/utils/content-utils";
+import { getCategoryList, getSortedPostsList } from "@/utils/content-utils";
+import { url } from "@/utils/url-utils";
 
 const categories = await getCategoryList();
+const orgs = [
+	...new Set(
+		(await getSortedPostsList()).map((post) => post.data.org).filter(Boolean),
+	),
+];
 const totalPosts = categories.reduce((sum, cat) => sum + cat.count, 0);
 ---
 
@@ -20,6 +27,9 @@ const totalPosts = categories.reduce((sum, cat) => sum + cat.count, 0);
         </p>
     </div>
 
+    {orgs.length>0 && <nav class="card-base flex flex-wrap gap-3 px-8 py-4 mb-4 text-sm" aria-label="按组织筛选">
+      按组织筛选 {orgs.map(org=><a href={url(`/archive/?org=${encodeURIComponent(org)}`)} class="text-(--primary)">{orgNameOf(org)}</a>)}
+    </nav>}
     <!-- 分类卡片列表 -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-4">
         {

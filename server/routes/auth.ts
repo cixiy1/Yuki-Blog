@@ -29,6 +29,7 @@ import {
 	verifyPassword,
 } from "../lib/password";
 import { consumeRate, resetRate } from "../lib/ratelimit";
+import { managesReviewGroup } from "../lib/review-access";
 import {
 	clearSessionCookie,
 	isHttpsUrl,
@@ -510,6 +511,8 @@ auth.get("/me", async (c) => {
 	return c.json({
 		authenticated: true,
 		user: {
+			org_review:
+				user.role === "user" && (await managesReviewGroup(c.env.DB, user.uid)),
 			uid: user.uid,
 			account: user.account,
 			email: user.email,
@@ -518,6 +521,7 @@ auth.get("/me", async (c) => {
 			display_name: user.display_name,
 			avatar_url: user.avatar_url,
 			bio: user.bio,
+			reply_mail: user.reply_mail,
 			email_verified: user.email_verified,
 			has_password: user.has_password,
 		},
@@ -952,7 +956,7 @@ auth.post("/reset-password", sameOriginGuard, requireJsonBody, async (c) => {
  * OAuth 的 Client ID / Secret：管理端「集成」里填过就用数据库里的，
  * 没填才回落到环境变量。Client ID 不是秘密，但和 Secret 放一起少一处配置地方。
  */
-async function githubOAuthConfig(
+export async function githubOAuthConfig(
 	c: Context<AppEnv>,
 ): Promise<{ clientId: string; clientSecret: string }> {
 	const rootKey = c.env.PASSWORD_ENC_KEY ?? "";
@@ -970,9 +974,9 @@ async function githubOAuthConfig(
 }
 
 auth.get("/github/start", async (c) => {
-	const { clientId } = await githubOAuthConfig(c);
+	const { clientId, clientSecret } = await githubOAuthConfig(c);
 	const pepper = c.env.AUTH_PEPPER;
-	if (!clientId || !pepper) {
+	if (!clientId || !clientSecret || !pepper) {
 		// 这个地址是从登录页的按钮点进来的，回一个裸 JSON 会把人挂在半页；
 		// 带上 error 参数跳回登录页，那边会把「尚未配置」显示成正常提示
 		return c.redirect(

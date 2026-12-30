@@ -10,15 +10,11 @@ import {
 	setField,
 	splitMarkdown,
 } from "../lib/frontmatter";
+import { commitText } from "../lib/github-contents";
 import { memberRole, orgById } from "../lib/orgs";
 import { publicOrigin } from "../lib/origin";
 import { type RepoPost, readRepoPostsFor } from "../lib/post-index";
-import {
-	deleteRepoFile,
-	readRepoFile,
-	repoRawBase,
-	writeRepoFile,
-} from "../lib/repo-posts";
+import { deleteRepoFile, readRepoFile, repoRawBase } from "../lib/repo-posts";
 import { notifyReviewers, notifyWithdrawn } from "../lib/review-notify";
 import { readSecret } from "../lib/site-config";
 import { listSpecPages, readSpecPage, saveSpecPage } from "../lib/spec-pages";
@@ -86,6 +82,7 @@ interface ProfileRow {
 	display_name: string;
 	avatar_url: string | null;
 	bio: string | null;
+	reply_mail: number;
 }
 
 /**
@@ -145,12 +142,19 @@ me.patch(
 			    SET display_name = ?1,
 			        avatar_url = ?2,
 			        bio = ?3,
+			        reply_mail = COALESCE(?5, reply_mail),
 			        updated_at = datetime('now')
 			  WHERE uid = ?4 AND status = 'active'
 			 RETURNING uid, account, email, email_verified_at, role, status,
-			           display_name, avatar_url, bio`,
+			           display_name, avatar_url, bio, reply_mail`,
 		)
-			.bind(name, avatar, bio || null, current.uid)
+			.bind(
+				name,
+				avatar,
+				bio || null,
+				current.uid,
+				typeof body.reply_mail === "boolean" ? Number(body.reply_mail) : null,
+			)
 			.first<ProfileRow>();
 
 		if (!row) {
@@ -178,6 +182,7 @@ me.patch(
 				display_name: row.display_name,
 				avatar_url: row.avatar_url,
 				bio: row.bio,
+				reply_mail: row.reply_mail,
 				email_verified: row.email_verified_at ? 1 : 0,
 			},
 		});
@@ -422,7 +427,9 @@ async function findEditable(
 		.first<PostRow>();
 	if (!row) return null;
 	if (row.uid === user.uid || user.role === "admin") return row;
-	return (await isCollaborator(c.env.DB, row.slug, user.uid)) ? row : null;
+	return (await isCollaborator(c.env.DB, row.slug, user.uid, row.id))
+		? row
+		: null;
 }
 
 function lockedBody(status: string): Record<string, unknown> {
@@ -464,9 +471,9 @@ me.get("/posts", requireAuth, async (c) => {
 	const isAdmin = user.role === "admin";
 	const sharedSlugs = await collaboratorSlugs(c.env.DB, user.uid);
 	const repoPosts = isAdmin
-		? await readRepoPostsFor(c.env.ASSETS, c.get("user"))
-		: (await readRepoPostsFor(c.env.ASSETS, c.get("user"))).filter((post) =>
-				sharedSlugs.has(post.slug),
+		? await readRepoPostsFor(c.env.ASSETS, c.get("user"), c.env.DB)
+		: (await readRepoPostsFor(c.env.ASSETS, c.get("user"), c.env.DB)).filter(
+				(post) => sharedSlugs.has(post.slug),
 			);
 	const repoBySlug = new Map(repoPosts.map((post) => [post.slug, post]));
 	const counts = await commentCounts(c.env.DB);
@@ -496,11 +503,11 @@ me.get("/posts", requireAuth, async (c) => {
 	const known = new Set(mine.map((post) => String(post.slug)));
 
 	// 共享给自己的草稿：要标出原作者，否则列表里分不清哪篇是自己的
-	if (sharedSlugs.size > 0) {
+	{
 		const sharedRows = await c.env.DB.prepare(
 			`SELECT p.*, u.display_name, u.account
 			   FROM post_collaborators c
-			   JOIN posts p ON p.slug = c.slug
+			   JOIN posts p ON p.slug = c.slug AND p.id=c.post_id
 			   LEFT JOIN users u ON u.uid = p.uid
 			  WHERE c.uid = ?1 AND c.status = 'active'
 			  ORDER BY p.updated_at DESC
@@ -553,7 +560,7 @@ me.get("/all-posts", requireAuth, async (c) => {
 	// 显式标类型：展开 Record<string, unknown> 会把索引签名丢掉，只剩新加的 comments，
 	// 后面访问 post.slug 就会报「属性不存在」
 	const repo: Record<string, unknown>[] = (
-		await readRepoPostsFor(c.env.ASSETS, c.get("user"))
+		await readRepoPostsFor(c.env.ASSETS, c.get("user"), c.env.DB)
 	).map((post) => ({
 		...repoToSummary(post),
 		comments: counts.get(post.slug) ?? 0,
@@ -564,7 +571,10 @@ me.get("/all-posts", requireAuth, async (c) => {
 		"SELECT * FROM posts WHERE status = 'published' ORDER BY published_at DESC LIMIT 200",
 	).all<PostRow>();
 	const extra: Record<string, unknown>[] = (rows.results ?? [])
-		.filter((row) => !known.has(row.slug))
+		.filter(
+			(row) =>
+				!known.has(row.slug) && (row.uid === user.uid || user.role === "admin"),
+		)
 		.map((row) => ({ ...toSummary(row), comments: counts.get(row.slug) ?? 0 }));
 
 	const posts = [...repo, ...extra].sort(
@@ -592,7 +602,7 @@ me.get("/restricted", async (c) => {
 	const user = c.get("user");
 	if (!user) return c.json({ posts: [] });
 
-	const posts = (await readRepoPostsFor(c.env.ASSETS, user))
+	const posts = (await readRepoPostsFor(c.env.ASSETS, user, c.env.DB))
 		.filter((post) => post.visibility && post.visibility !== "public")
 		.sort((a, b) => b.published - a.published)
 		.map((post) => ({
@@ -652,7 +662,7 @@ me.get("/series", requireAuth, async (c) => {
 		if (at > group.updated) group.updated = at;
 	};
 
-	const repo = await readRepoPostsFor(c.env.ASSETS, c.get("user"));
+	const repo = await readRepoPostsFor(c.env.ASSETS, c.get("user"), c.env.DB);
 	const repoSlugs = new Set(repo.map((post) => post.slug));
 	for (const post of repo) {
 		put(
@@ -666,9 +676,9 @@ me.get("/series", requireAuth, async (c) => {
 
 	const rows = await c.env.DB.prepare(
 		`SELECT slug, title, meta_json, published_at, updated_at FROM posts
-		 WHERE uid = ?1 OR status = 'published' LIMIT 500`,
+		 WHERE uid = ?1 OR (status = 'published' AND ?2=1) LIMIT 500`,
 	)
-		.bind(user.uid)
+		.bind(user.uid, user.role === "admin" ? 1 : 0)
 		.all<
 			Pick<
 				PostRow,
@@ -727,7 +737,7 @@ me.post("/posts", requireAuth, requireJsonBody, sameOriginGuard, async (c) => {
 		? payload.slug
 		: `draft-${Math.random().toString(36).slice(2, 8)}`;
 	const slug = await uniqueSlug(c.env.DB, base, 0);
-	if (!slug) {
+	if (!slug || (await findRepoPost(c, slug))) {
 		return c.json(
 			{ error: "slug_taken", message: "地址已被占用，换一个" },
 			409,
@@ -754,7 +764,11 @@ me.get("/posts/:id", requireAuth, async (c) => {
 	if (!row) return c.json(POST_NOT_FOUND, 404);
 	// 共享来的稿子：前端据此隐藏「提交审核 / 删除」这些只有作者能做的动作
 	return c.json({
-		post: { ...toDetail(row), shared_mine: row.uid !== c.get("user")?.uid },
+		post: {
+			...toDetail(row),
+			shared_mine:
+				row.uid !== c.get("user")?.uid && c.get("user")?.role !== "admin",
+		},
 	});
 });
 
@@ -824,7 +838,9 @@ me.put(
 		 * 与服务端当前值不一致就拒绝写入，让它刷新后再继续。
 		 * 用 rev 而不是 updated_at：后者只到秒，同一秒内的两次保存比不出来。
 		 */
-		if ("base_rev" in payload) {
+		if (!("base_rev" in payload))
+			return c.json({ error: "stale", message: "保存需要草稿的起始版本" }, 409);
+		{
 			const base = Number(payload.base_rev);
 			if (!Number.isInteger(base) || base !== (row.rev ?? 0)) {
 				return c.json(
@@ -851,7 +867,11 @@ me.put(
 				);
 			}
 			slug = payload.slug;
-			if (slug !== row.slug && (await slugTaken(c.env.DB, slug, row.id))) {
+			if (
+				slug !== row.slug &&
+				((await slugTaken(c.env.DB, slug, row.id)) ||
+					(await findRepoPost(c, slug)))
+			) {
 				return c.json(
 					{ error: "slug_taken", message: "地址已被占用，换一个" },
 					409,
@@ -956,7 +976,7 @@ me.put(
 		 * 共享给第三个人，一句话绕开「只有作者能邀请」）。
 		 */
 		const actor = c.get("user");
-		if (actor && row.uid !== actor.uid) {
+		if (actor && actor.role !== "admin" && row.uid !== actor.uid) {
 			if (slug !== row.slug) {
 				return c.json({ error: "forbidden", message: "地址只有作者能改" }, 403);
 			}
@@ -965,7 +985,12 @@ me.put(
 			const same = (key: string) =>
 				JSON.stringify(prevMeta[key] ?? null) ===
 				JSON.stringify(nextMeta[key] ?? null);
-			if (!same("visibility") || !same("visibleTo")) {
+			if (
+				orgId !== row.org_id ||
+				!same("visibility") ||
+				!same("visibleTo") ||
+				!same("password")
+			) {
 				return c.json(
 					{ error: "forbidden", message: "可见范围只有作者能改" },
 					403,
@@ -977,9 +1002,10 @@ me.put(
 			`UPDATE posts
 		    SET slug = ?1, repo_path = ?2, title = ?3, summary = ?4, cover = ?5,
 		        tags = ?6, body = ?7, meta_json = ?8, updated_at = datetime('now'),
-		        rev = rev + 1, org_id = ?11
-		  WHERE id = ?9 AND uid = ?10
-		 RETURNING *`,
+		        rev = rev + 1, org_id = ?11,editor_uid=?13,restored_from=NULL
+		  WHERE id = ?9 AND uid = ?10 AND rev=?12 AND status IN ('draft','rejected')
+       AND (uid=?13 OR ?14=1 OR EXISTS(SELECT 1 FROM post_collaborators pc WHERE pc.uid=?13 AND pc.post_id=posts.id AND pc.slug=posts.slug AND pc.status='active'))
+     RETURNING *`,
 		)
 			.bind(
 				slug,
@@ -993,10 +1019,23 @@ me.put(
 				row.id,
 				row.uid,
 				orgId,
+				row.rev,
+				actor?.uid ?? 0,
+				actor?.role === "admin" ? 1 : 0,
 			)
 			.first<PostRow>();
 
-		return c.json({ post: updated ? toDetail(updated) : null });
+		if (!updated)
+			return c.json(
+				{ error: "stale", message: "版本或权限已改变，请核对后继续" },
+				409,
+			);
+		return c.json({
+			post: {
+				...toDetail(updated),
+				shared_mine: row.uid !== actor?.uid && actor?.role !== "admin",
+			},
+		});
 	},
 );
 
@@ -1168,7 +1207,7 @@ async function findRepoPost(
 	slug: string,
 ): Promise<RepoPost | null> {
 	if (!slug) return null;
-	const posts = await readRepoPostsFor(c.env.ASSETS, c.get("user"));
+	const posts = await readRepoPostsFor(c.env.ASSETS, c.get("user"), c.env.DB);
 	return posts.find((post) => post.slug === slug) ?? null;
 }
 
@@ -1179,7 +1218,7 @@ async function findRepoPost(
  * 才进快照，这段时间里编辑、删除都会 404。所以退回按 slug 猜默认路径
  * （只有单段 slug 才能这么猜，子目录的文章必须走快照）。
  */
-async function resolveRepoPath(
+export async function resolveRepoPath(
 	c: Context<AppEnv>,
 	slug: string,
 ): Promise<string | null> {
@@ -1262,10 +1301,30 @@ async function deleteRepoPostEverywhere(
 	}
 
 	// 文件不在了也要清行——这些行正是「删了还挂在列表里」的来源
-	await c.env.DB.prepare("DELETE FROM posts WHERE slug = ?1").bind(slug).run();
+	await c.env.DB.prepare(
+		"DELETE FROM posts WHERE slug = ?1 AND repo_path LIKE 'src/content/posts/%'",
+	)
+		.bind(slug)
+		.run();
+	await clearRepoGrants(c.env.DB, slug);
 	return { ok: true, status: 200 };
 }
 
+async function clearRepoGrants(db: D1Database, slug: string): Promise<void> {
+	await db.batch([
+		db
+			.prepare(
+				"UPDATE post_collaborators SET status='revoked',updated_at=datetime('now') WHERE slug=?1 AND post_id=0 AND status IN ('pending','active')",
+			)
+			.bind(slug),
+		db
+			.prepare("DELETE FROM org_post_shares WHERE slug=?1 AND post_id=0")
+			.bind(slug),
+		db
+			.prepare("DELETE FROM post_presence WHERE slug=?1 AND post_id=0")
+			.bind(slug),
+	]);
+}
 me.get("/repo-posts", requireAuth, async (c) => {
 	const slug = c.req.query("slug") ?? "";
 	// 仓库里的文章没有「作者」这一栏，ownerUid 传 null：管理员与这篇的协作者进得来
@@ -1388,6 +1447,25 @@ me.put(
 			);
 		}
 
+		if (!file.sha || file.sha !== payload.base_sha)
+			return c.json(
+				{ error: "stale", message: "仓库文件已变化，请先合并" },
+				409,
+			);
+		const actor = c.get("user");
+		const shared = actor?.role !== "admin";
+		if (shared && nextSlug && nextSlug !== slug)
+			return c.json(
+				{ error: "forbidden", message: "只有管理员能更改仓库文章地址" },
+				403,
+			);
+		if (
+			nextSlug &&
+			nextSlug !== slug &&
+			((await slugTaken(c.env.DB, nextSlug, 0)) ||
+				(await findRepoPost(c, nextSlug)))
+		)
+			return c.json({ error: "slug_taken", message: "地址已被占用" }, 409);
 		const parsed = splitMarkdown(file.content);
 		let fm = parsed.frontmatter;
 
@@ -1407,6 +1485,28 @@ me.put(
 			for (const key of keys) {
 				// slug 单独处理：它决定 URL，必须和 nextSlug 的判断走同一条路
 				if (key === "slug") continue;
+				if (
+					shared &&
+					![
+						"title",
+						"description",
+						"tags",
+						"category",
+						"series",
+						"seriesOrder",
+						"image",
+						"updated",
+						"provenance",
+					].includes(key)
+				) {
+					const prev = readAll(parsed.frontmatter)[key] ?? null;
+					if (JSON.stringify(prev) !== JSON.stringify(fields[key] ?? null))
+						return c.json(
+							{ error: "forbidden", message: `协作者无法更改 ${key}` },
+							403,
+						);
+					continue;
+				}
 				if (!KEY_RE.test(key)) {
 					return c.json(
 						{ error: "bad_key", message: `字段名不合法：${key}` },
@@ -1449,22 +1549,43 @@ me.put(
 		const body = typeof payload.body === "string" ? payload.body : parsed.body;
 		const content = joinMarkdown(fm, body);
 
-		const result = await writeRepoFile(
+		if (body.length > MAX_BODY)
+			return c.json({ error: "too_large", message: "正文过长" }, 413);
+		if (!(await canEditPost(c.env.DB, actor, { slug })))
+			return c.json({ error: "forbidden", message: "协作权限已撤回" }, 403);
+		const result = await commitText({
 			path,
 			content,
 			token,
-			`chore(post): 更新《${title}》`,
-		);
-		if (!result.ok) {
+			sha: file.sha,
+			message: `chore(post): 更新《${title}》 (uid ${actor?.uid})`,
+		});
+		if (!result.ok)
 			return c.json(
-				{ error: "repo_write_failed", message: result.message ?? "写入失败" },
-				result.status === 400 ? 400 : 502,
+				{
+					error: result.status === 409 ? "stale" : "repo_write_failed",
+					message: result.message,
+				},
+				result.status,
 			);
+		if (nextSlug && nextSlug !== slug) {
+			await clearRepoGrants(c.env.DB, slug);
+			await c.env.DB.prepare(
+				"UPDATE posts SET slug=?1 WHERE repo_path=?2 AND slug=?3",
+			)
+				.bind(nextSlug, path, slug)
+				.run();
 		}
-
+		await writeAudit(c.env.DB, {
+			actorUid: actor?.uid ?? null,
+			action: "post.repo.edit",
+			target: `post:${slug}`,
+			detail: { commit: result.commit },
+		});
 		return c.json({
 			ok: true,
-			sha: result.sha ?? "",
+			sha: result.sha,
+			commit: result.commit,
 			repoPath: path,
 			// 写成功即触发构建，站点与列表要等这次构建完成才会变
 			building: true,
@@ -1572,16 +1693,17 @@ export async function publishRowToRepo(
 		buildPostFrontmatter(row, await orgSlugOf(c.env.DB, row.org_id)),
 		row.body ?? "",
 	);
-	const written = await writeRepoFile(
+	const written = await commitText({
 		path,
 		content,
 		token,
-		`${action}《${row.title.trim()}》`,
-	);
+		sha: null,
+		message: `${action}《${row.title.trim()}》`,
+	});
 	if (!written.ok) {
 		return {
 			ok: false,
-			status: 502,
+			status: written.status,
 			body: {
 				error: "repo_write_failed",
 				message: written.message ?? "写入失败",

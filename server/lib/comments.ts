@@ -170,6 +170,7 @@ export async function verifyGuestToken(
 }
 
 export interface CommentRow {
+	revision: number;
 	id: number;
 	target: string;
 	parent_id: number | null;
@@ -185,6 +186,8 @@ export interface CommentRow {
 
 /** 对外形态：绝不带 guest_email_hash 与 ip_hash */
 export interface PublicComment {
+	pending: boolean;
+	revision: number;
 	id: number;
 	parent_id: number | null;
 	name: string;
@@ -198,7 +201,7 @@ export interface PublicComment {
 }
 
 const PUBLIC_COLUMNS = `c.id, c.target, c.parent_id, c.uid, c.guest_name,
-	c.guest_email_hash, c.body_md, c.status, c.is_admin, c.created_at,
+	c.revision, c.guest_email_hash, c.body_md, c.status, c.is_admin, c.created_at,
 	c.reviewed_at, u.display_name AS user_name,
 	u.avatar_url AS user_avatar`;
 
@@ -215,16 +218,59 @@ export async function listPublicComments(
 		.prepare(
 			`SELECT ${PUBLIC_COLUMNS}
 			 FROM comments c LEFT JOIN users u ON u.uid = c.uid
-			 WHERE c.target = ?1 AND c.status = 'approved'
+			 WHERE c.target = ?1 AND (c.status = 'approved' OR (c.status='pending' AND c.uid=?2))
 			 ORDER BY c.id ASC LIMIT 500`,
 		)
-		.bind(target)
+		.bind(target, viewerUid)
 		.all<
 			CommentRow & { user_name: string | null; user_avatar: string | null }
 		>();
 
 	const items = (rows.results ?? []).map((row) => toPublic(row, viewerUid));
-	return { items, total: items.length };
+	return { items, total: items.filter((item) => !item.pending).length };
+}
+
+/** 凭浏览器令牌找回本人待审内容，令牌原文不进 URL 或数据库。 */
+export async function guestPending(
+	db: D1Database,
+	target: string,
+	proofs: unknown[],
+): Promise<PublicComment[]> {
+	const pairs = new Map<number, string>();
+	for (const proof of proofs.slice(-200)) {
+		if (!Array.isArray(proof)) continue;
+		const [id, token] = proof;
+		if (
+			Number.isSafeInteger(id) &&
+			id > 0 &&
+			typeof token === "string" &&
+			token.length >= 16 &&
+			token.length <= 128
+		)
+			pairs.set(id, token);
+	}
+	if (!pairs.size) return [];
+	const rows = await db
+		.prepare(`SELECT ${PUBLIC_COLUMNS}, c.guest_token_hash
+		FROM comments c LEFT JOIN users u ON u.uid=c.uid
+		WHERE c.target=?1 AND c.status='pending' AND c.uid IS NULL AND c.id IN (SELECT value FROM json_each(?2))
+		ORDER BY c.id`)
+		.bind(target, JSON.stringify([...pairs.keys()]))
+		.all<
+			CommentRow & {
+				guest_token_hash: string;
+				user_name: null;
+				user_avatar: null;
+			}
+		>();
+	const checked = await Promise.all(
+		(rows.results ?? []).map(async (row) =>
+			(await verifyGuestToken(pairs.get(row.id) ?? "", row.guest_token_hash))
+				? toPublic(row, null)
+				: null,
+		),
+	);
+	return checked.filter((item): item is PublicComment => item !== null);
 }
 
 function toPublic(
@@ -233,6 +279,8 @@ function toPublic(
 ): PublicComment {
 	return {
 		id: row.id,
+		pending: row.status === "pending",
+		revision: row.revision,
 		parent_id: row.parent_id,
 		name: row.user_name || row.guest_name || "匿名",
 		avatar_url: row.user_avatar ?? null,
@@ -325,7 +373,7 @@ export async function findReplyTarget(
 	return await db
 		.prepare(
 			`SELECT id, target, parent_id, uid, guest_name, guest_email_hash,
-			        body_md, status, is_admin, created_at, reviewed_at
+			        revision, body_md, status, is_admin, created_at, reviewed_at
 			 FROM comments WHERE id = ?1 AND target = ?2 AND status = 'approved'`,
 		)
 		.bind(id, target)
@@ -383,6 +431,7 @@ export async function findCommentById(
 }
 
 export interface AdminComment {
+	revision: number;
 	id: number;
 	target: string;
 	parent_id: number | null;
@@ -423,7 +472,7 @@ export async function listAdminComments(
 	const rows = await db
 		.prepare(
 			`SELECT c.id, c.target, c.parent_id, c.uid, c.guest_name,
-			        c.guest_email_hash, c.body_md, c.status, c.is_admin,
+			        c.revision, c.guest_email_hash, c.body_md, c.status, c.is_admin,
 			        c.created_at, c.reviewed_at, u.display_name AS user_name
 			 FROM comments c LEFT JOIN users u ON u.uid = c.uid
 			 ${clause}
@@ -434,6 +483,7 @@ export async function listAdminComments(
 
 	const items = (rows.results ?? []).map((row) => ({
 		id: row.id,
+		revision: row.revision,
 		target: row.target,
 		parent_id: row.parent_id,
 		name: row.user_name || row.guest_name || "匿名",
@@ -457,15 +507,16 @@ export async function setCommentStatus(
 	id: number,
 	status: "pending" | "approved" | "rejected",
 	actorUid: number,
+	revision: number,
 ): Promise<boolean> {
 	const result = await db
 		.prepare(
 			`UPDATE comments
 			 SET status = ?1, reviewed_by = ?2, reviewed_at = datetime('now'),
-			     updated_at = datetime('now')
-			 WHERE id = ?3`,
+			     updated_at = datetime('now'), revision=revision+1
+			 WHERE id = ?3 AND revision=?4`,
 		)
-		.bind(status, actorUid, id)
+		.bind(status, actorUid, id, revision)
 		.run();
 	return (result.meta?.changes ?? 0) > 0;
 }

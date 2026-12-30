@@ -1,4 +1,6 @@
 import type { BooknavGroup, BooknavPageConfig } from "../types/booknavConfig";
+import { overrideFor } from "./site-overrides";
+import { buildBooks, type Structure } from "./structure";
 
 // 书签导航页面配置
 export const booknavPageConfig: BooknavPageConfig = {
@@ -23,7 +25,7 @@ export const booknavPageConfig: BooknavPageConfig = {
 
 // 书签导航配置
 // 每个数组项是一个分类组，分类组内的 items 是该分类下的书签
-export const booknavConfig: BooknavGroup[] = [
+const baseBooks: BooknavGroup[] = [
 	{
 		id: "dev",
 		name: "开发",
@@ -151,3 +153,8 @@ export const booknavConfig: BooknavGroup[] = [
 		],
 	},
 ];
+
+export const booknavConfig: BooknavGroup[] = buildBooks(
+	baseBooks,
+	overrideFor<Structure>("structure"),
+);

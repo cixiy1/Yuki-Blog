@@ -8,7 +8,11 @@ import PostStats from "@/components/layout/PostStats.astro";
 import { siteConfig } from "@/config";
 import { provenanceConfig } from "@/config/provenanceConfig";
 import { getApiUrlList, processCoverImageSync } from "@/utils/image-utils";
-import { getFileDirFromPath, getTagUrl } from "@/utils/url-utils";
+import {
+	getFileDirFromPath,
+	getTagUrl,
+	removeFileExtension,
+} from "@/utils/url-utils";
 
 interface Props {
 	class?: string;
@@ -146,6 +150,7 @@ const minutes = remarkPluginFrontmatter.minutes;
 
     <!-- metadata -->
     <PostMetadata
+      commentTarget={entry.data.comment && !password ? removeFileExtension(entry.id) : undefined}
       published={published}
       tags={tags}
       showPublished={metaShowPublished}

@@ -1,3 +1,4 @@
+import { profileConfig } from "@/config/profileConfig";
 import { getSortedPosts } from "@/utils/content-utils";
 import { coverThumb } from "@/utils/cover-thumb";
 
@@ -13,9 +14,10 @@ export async function GET(): Promise<Response> {
 
 	const data = await Promise.all(
 		posts
-			.filter((post) => !post.data.draft)
+			.filter((post) => !post.data.draft && post.data.visibility === "public")
 			.map(async (post) => ({
 				slug: post.id,
+				locked: !!post.data.password,
 				title: post.data.title,
 				description: post.data.description,
 				published: post.data.published.getTime(),
@@ -28,6 +30,7 @@ export async function GET(): Promise<Response> {
 				cover: await coverThumb(post.data.image, post.filePath ?? ""),
 				sourceLink: post.data.sourceLink,
 				author: post.data.author,
+				byline: post.data.author.trim() || profileConfig.name,
 				repoPath: post.filePath ?? "",
 			})),
 	);

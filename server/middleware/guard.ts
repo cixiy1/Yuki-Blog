@@ -3,7 +3,7 @@ import type { MiddlewareHandler } from "hono";
 /** 认证相关的响应一律不缓存；媒体直出与站点配置自检例外，它们按内容寻址或允许短缓存 */
 export const noStore: MiddlewareHandler = async (c, next) => {
 	await next();
-	if (c.req.method === "GET" && c.req.path.startsWith("/api/media/")) return;
+	if (c.req.method === "GET" && /^\/api\/media\/\d+$/.test(c.req.path)) return;
 	if (c.req.method === "GET" && c.req.path === "/api/site-config") return;
 	// 访问统计是公开只读、分钟级精度，允许 60 秒边缘缓存，避免每次打开都查 D1。
 	// 写入走 POST /api/stats/hit，不受这条豁免影响。

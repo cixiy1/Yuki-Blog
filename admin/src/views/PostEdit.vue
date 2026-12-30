@@ -12,6 +12,10 @@ import {
 	watch,
 } from "vue";
 import AppIcon from "../components/AppIcon.vue";
+import EditorPresence from "../components/EditorPresence.vue";
+import VersionHistory from "../components/VersionHistory.vue";
+import MergeDraft from "../components/MergeDraft.vue";
+import type {Snapshot} from "../lib/merge";
 import CollabDialog from "../components/CollabDialog.vue";
 import LoadingState from "../components/LoadingState.vue";
 import MediaPickerDialog from "../components/MediaPickerDialog.vue";
@@ -105,6 +109,7 @@ type Kind =
 	| "series"
 	| "provenance"
 	| "visibility"
+	| "maturity"
 	| "org";
 
 interface Def {
@@ -203,6 +208,15 @@ const GROUPS: Group[] = [
 		],
 	},
 	{
+		title: "知识关联",
+		defs: [
+			{ key: "maturity", label: "成熟度", kind: "maturity" },
+			{ key: "references", label: "引用", kind: "textarea", placeholder: "文章地址标识或文献链接，每行一个" },
+			{ key: "projects", label: "关联项目", kind: "textarea", placeholder: "项目地址标识，每行一个" },
+			{ key: "translationKey", label: "译文组", kind: "text", hint: "不同语言版本使用同一标识，并分别填写语言。" },
+		],
+	},
+	{
 		title: "署名与出处",
 		defs: [
 			{
@@ -288,7 +302,12 @@ const KEY_RE = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 /* ---------- 表单状态 ---------- */
 
 const form = reactive({ title: "", slug: "", body: "" });
-/** 页面预览：MDX 里的组件在编辑器里渲染不出来，只能看线上真实页面 */
+function applyPreview(next:string){
+	if(!editable.value || next===form.body)return;
+	form.body=next;
+	vditor?.setValue(next,false);
+	scheduleSave();
+}
 const previewOpen = ref(false);
 const previewUrl = computed(() => {
 	const slug = (form.slug || loadedSlug.value || "").trim();
@@ -1189,6 +1208,7 @@ function applyOrgId(orgId: number | null | undefined): void {
 }
 
 function onOrgChange(event: Event): void {
+	orgChanged=true;
 	const target = event.target as HTMLSelectElement | null;
 	orgSlug.value = target?.value ?? "";
 	onFieldInput();
@@ -1309,6 +1329,10 @@ function loadFields(fields: Record<string, FieldValue>): void {
 			continue;
 		}
 		const raw = fields[def.key];
+		if(["references","projects"].includes(def.key)&&Array.isArray(raw)){
+			vals[def.key]=raw.join("\n");
+			continue;
+		}
 		if (def.kind === "bool") {
 			flags[def.key] = raw === true || raw === "true";
 			continue;
@@ -1388,7 +1412,7 @@ function fill(post: PostDetail): void {
 	vals.description = post.summary ?? "";
 	vals.tags = (post.tags ?? []).join(", ");
 	// 草稿只存 org_id，下拉要的是 slug：等组织列表回来再回填
-	void ensureOrgs().then(() => applyOrgId(post.org_id));
+	applyOrgId(post.org_id);
 }
 
 function fillRepo(post: RepoPostDetail): void {
@@ -1397,7 +1421,8 @@ function fillRepo(post: RepoPostDetail): void {
 	status.value = "published";
 	lastSaved.value = "";
 	// 仓库文章没有「作者」这一栏，非管理员进得来只可能是被共享
-	isShared.value = !isAdmin;
+	isShared.value = !isAdmin.value;
+	baseSha.value=post.sha;
 	form.slug = post.slug;
 	rawBase.value = post.rawBase;
 	isMdx.value = post.repoPath.toLowerCase().endsWith(".mdx");
@@ -1457,6 +1482,11 @@ function buildFields(): Record<string, FieldValue | null> {
 			continue;
 		}
 		const text = textOf(def.key).trim();
+		if(["references","projects"].includes(def.key)){
+			const list=[...new Set(text.split(/\r?\n/).map(v=>v.trim()).filter(Boolean))];
+			put(def.key,list,list.length===0);
+			continue;
+		}
 		if (def.kind === "number") {
 			const num = Number(text);
 			put(
@@ -1513,25 +1543,101 @@ async function saveRepo(): Promise<boolean> {
 	saveState.value = "saving";
 	errorText.value = "";
 	try {
-		await saveRepoPost({
+		const result=await saveRepoPost({
+			base_sha:baseSha.value,
 			slug: loadedSlug.value,
 			nextSlug: form.slug.trim(),
-			fields: buildFields(),
+			fields: isShared.value?Object.fromEntries(Object.entries(buildFields()).filter(([key])=>["title","description","tags","category","series","seriesOrder","image","updated","provenance"].includes(key))):buildFields(),
 			body: bodyToStorage(form.body, rawBase.value),
 		});
+		baseSha.value=result.sha;
 		lastSaved.value = new Date().toLocaleString("zh-CN", { hour12: false });
 		saveState.value = "saved";
-		removedKeys.value = [];
 		return true;
 	} catch (error) {
-		errorText.value =
-			error instanceof Error ? error.message : "提交失败，请重试";
+    if(error instanceof ApiError&&error.code==="stale"){await resolveStale();return false;}
+    errorText.value =
+      error instanceof Error ? error.message : "提交失败，请重试";
 		saveState.value = "error";
 		return false;
 	}
 }
 
-async function save(): Promise<boolean> {
+const historyOpen=ref(false);
+function restored(){saveState.value="saved";location.reload()}
+const baseSha=ref("");
+let base:Snapshot={body:"",slug:"",fields:{}};
+const conflict=ref<{base:Snapshot;local:Snapshot;remote:Snapshot;latest:PostDetail|RepoPostDetail}|null>(null);
+let pending:Promise<boolean>|null=null;
+let revisions=0;
+let orgChanged=false;
+function snapshot(post:PostDetail|RepoPostDetail):Snapshot{
+ if("fields" in post) return {slug:post.slug,body:bodyToPreview(post.body,post.rawBase),fields:{...post.fields}};
+ return {slug:post.slug,body:post.body,fields:{...post.meta,title:post.title,description:post.summary||null,tags:post.tags.length?post.tags:null,org:orgOptions.value.find(o=>o.id===post.org_id)?.slug??null}};
+}
+function current():Snapshot{
+ return {slug:form.slug.trim(),body:form.body,fields:{...base.fields,...buildFields()}};
+}
+async function resolveStale(){
+ stale.value=true;
+ saveState.value="error";
+ errorText.value="检测到更新，自动保存已暂停。本地修改已保留。";
+ try{
+ const latest=isRepo.value?await getRepoPost(loadedSlug.value):await getPost(postId.value);
+ if(!latest)throw new Error("文章不存在或权限已变更");
+ await ensureOrgs();
+ conflict.value={base,local:current(),remote:snapshot(latest),latest};
+ }catch(e){errorText.value=e instanceof Error?e.message:"获取最新内容失败";}
+}
+function applyMerge(merged:Snapshot){
+ const item=conflict.value;
+ if(!item)return;
+ if("fields" in item.latest){
+ baseSha.value=item.latest.sha;
+ rawBase.value=item.latest.rawBase;
+ }else{
+ baseRev.value=item.latest.rev??0;
+ status.value=item.latest.status;
+ }
+ base=item.remote;
+ loadedSlug.value=item.remote.slug;
+ loadFields(merged.fields as Record<string,FieldValue>);
+ form.slug=merged.slug;
+ form.body=merged.body;
+ orgChanged=merged.fields.org!==base.fields.org;
+ removedKeys.value=Object.keys(base.fields).filter(key=>merged.fields[key]==null);
+ for(const row of custom.value) if(JSON.stringify(base.fields[row.key])!==JSON.stringify(merged.fields[row.key]))row.initial="\u0000";
+ vditor?.setValue(form.body,true);
+ if(timer!==null)window.clearTimeout(timer);
+ stale.value=false;
+ conflict.value=null;
+ errorText.value="";
+ saveState.value="dirty";
+}
+async function save():Promise<boolean>{
+ if(timer!==null)window.clearTimeout(timer);
+ if(stale.value){await resolveStale();return false;}
+ if(pending){
+   const last=await pending;
+   if(!last||saveState.value!=="dirty")return last;
+   return save();
+ }
+ const captured=current();
+ const revision=revisions;
+ pending=saveOnce();
+ try{
+  const ok=await pending;
+  if(ok){
+    base=captured;
+    if(revisions!==revision)saveState.value="dirty";
+    else removedKeys.value=[];
+  }
+  return ok;
+ }finally{pending=null;}
+}
+
+
+async function saveOnce(): Promise<boolean> {
 	if (!ready.value) return false;
 	if (!isRepo.value && !editable.value) return false;
 	if (isRepo.value) return saveRepo();
@@ -1539,7 +1645,14 @@ async function save(): Promise<boolean> {
 	errorText.value = "";
 	try {
 		// 标题、摘要、标签在 D1 里是独立的列，meta 里再放一份会打架
-		const meta = buildFields();
+		const meta = current().fields as Record<string,FieldValue|null>;
+    for(const key of Object.keys(meta))if(meta[key]==null)delete meta[key];
+    if(isShared.value){
+      for(const key of ["visibility","visibleTo","password"]){
+        if(base.fields[key]!=null)meta[key]=base.fields[key] as FieldValue;
+        else delete meta[key];
+      }
+    }
 		delete meta.title;
 		delete meta.description;
 		delete meta.tags;
@@ -1552,19 +1665,19 @@ async function save(): Promise<boolean> {
 			tags: splitTags(),
 			body: form.body,
 			meta,
-			org_id:
-				orgOptions.value.find((org) => org.slug === orgSlug.value)?.id ?? null,
+			...(orgChanged&&!isShared.value?{org_id:orgOptions.value.find(org=>org.slug===orgSlug.value)?.id??null}:{}),
 			base_rev: baseRev.value,
 		});
 		if (post) {
 			status.value = post.status;
+			loadedSlug.value=post.slug;
+			orgChanged=(orgOptions.value.find(org=>org.slug===orgSlug.value)?.id??null)!==(post.org_id??null)&&orgChanged;
 			lastSaved.value = formatTime(post.updated_at);
 			baseRev.value = post.rev ?? baseRev.value + 1;
 			// 作者可能刚把稿子共享出去，保存后顺手同步一下按钮状态
 			isShared.value = post.shared_mine === true;
 		}
 		saveState.value = "saved";
-		removedKeys.value = [];
 		return true;
 	} catch (error) {
 		/*
@@ -1572,9 +1685,7 @@ async function save(): Promise<boolean> {
 		 * 只会把服务端的版本顶得更远，人还以为在正常保存。
 		 */
 		if (error instanceof ApiError && error.code === "stale") {
-			errorText.value = `${error.message}（未保存，先别继续改）`;
-			saveState.value = "error";
-			stale.value = true;
+			await resolveStale();
 			return false;
 		}
 		errorText.value =
@@ -1585,6 +1696,7 @@ async function save(): Promise<boolean> {
 }
 
 function scheduleSave(): void {
+	revisions++;
 	if (!editable.value) return;
 	// 别人先保存过：此时再自动保存只会把冲突反复撞一遍，等作者刷新
 	if (stale.value) return;
@@ -2137,7 +2249,7 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 function beforeUnload(event: BeforeUnloadEvent): void {
-	if (saveState.value === "dirty") {
+	if (["dirty","saving","error"].includes(saveState.value)) {
 		event.preventDefault();
 		event.returnValue = "";
 	}
@@ -2187,6 +2299,7 @@ onMounted(async () => {
 
 	// 编辑器容器在 v-else 分支里，必须等 loading 翻掉、DOM 挂上之后才能初始化
 	await nextTick();
+	if(local || remote){await ensureOrgs();base=snapshot((local??remote)!);}
 	if (local) fill(local);
 	if (remote) fillRepo(remote);
 	if (local || remote) createEditor();
@@ -2265,13 +2378,13 @@ watch(isDark, (dark) => {
 				<button
 					type="button"
 					class="btn-ghost"
-					:disabled="!previewUrl"
-					title="按桌面 / 平板 / 手机宽度看线上页面"
+					title="预览草稿或查看线上页面"
 					@click="previewOpen = true"
 				>
 					<AppIcon name="eye" :size="15" />
 					预览页面
 				</button>
+				<button v-if="loadedSlug&&!isShared" type="button" class="btn-ghost" @click="historyOpen=true">版本历史</button>
 				<button
 					v-if="loadedSlug"
 					type="button"
@@ -2324,7 +2437,10 @@ watch(isDark, (dark) => {
 			这篇是别人共享给你的：正文与属性都能改，提交审核、撤回与删除由作者来做。
 		</p>
 
-		<p v-if="errorText" class="error">{{ errorText }}</p>
+		<VersionHistory v-if="historyOpen" :post="postId" :slug="isRepo?loadedSlug:undefined" :base="isRepo?baseSha:baseRev" :read-only="!editable||stale||['dirty','saving','error'].includes(saveState)" @restored="restored" @close="historyOpen=false"/>
+    <EditorPresence v-if="editable && loadedSlug && (isShared || collabCount>0)" :host="editorEl" :slug="loadedSlug" />
+    <MergeDraft v-if="conflict" :base="conflict.base" :local="conflict.local" :remote="conflict.remote" @apply="applyMerge" @close="conflict=null" />
+    <p v-if="errorText" class="error">{{ errorText }} <button type="button" v-if="stale" class="btn-ghost" @click="resolveStale">重新对照</button></p>
 		<LoadingState v-if="loading" variant="doc" :rows="5" />
 
 		<template v-else>
@@ -2464,7 +2580,14 @@ watch(isDark, (dark) => {
 								<code v-if="def.kind === 'series'" class="fm-key">seriesOrder</code>
 							</label>
 
-							<template v-if="def.kind === 'provenance'">
+							<select v-if="def.kind === 'maturity'" id="f-maturity" v-model="vals.maturity" class="field" :disabled="!editable || isShared" @change="onFieldInput">
+								<option value="">沿用编目</option>
+								<option value="seed">萌芽</option>
+								<option value="growing">生长</option>
+								<option value="mature">成熟</option>
+								<option value="archived">归档</option>
+							</select>
+							<template v-else-if="def.kind === 'provenance'">
 								<div class="prov">
 									<div class="prov-kinds">
 										<button
@@ -2826,7 +2949,10 @@ watch(isDark, (dark) => {
 		/>
 
 		<PagePreview
-			v-if="previewOpen && previewUrl"
+			v-if="previewOpen"
+			:editable="editable"
+			:body="form.body"
+			@apply="applyPreview"
 			:url="previewUrl"
 			:title="form.title"
 			@close="previewOpen = false"

@@ -263,7 +263,7 @@ interface GhResult<T> {
  * 薄薄一层 fetch 封装：统一鉴权头、超时、把体内 JSON 解出来。
  * status 0 表示连不上（DNS / TLS / 超时）。
  */
-async function gh<T>(
+export async function gh<T>(
 	repo: string,
 	path: string,
 	token: string,
@@ -570,4 +570,64 @@ export async function listRepoTree(input: {
 		truncated: res.data.truncated === true,
 		entries,
 	};
+}
+
+export const BLOG = { repo: "cixiy1/Yuki-blog", branch: "main" } as const;
+
+/** 只使用编辑器打开时拿到的 blob SHA。新建不带 SHA，避免并发创建时覆盖。 */
+export async function commitText(input: {
+	token: string;
+	path: string;
+	message: string;
+	sha: string | null;
+	content: string | null;
+}): Promise<
+	| { ok: true; commit: string; sha: string | null }
+	| { ok: false; status: 409 | 502; message: string }
+> {
+	const { path, message, sha, content, token } = input;
+	const article =
+		path.startsWith("src/content/posts/") &&
+		path.length <= 500 &&
+		/\.mdx?$/i.test(path) &&
+		!path
+			.split("/")
+			.some(
+				(part) =>
+					!part || part === "." || part === ".." || /[\\?#%\p{Cc}]/u.test(part),
+			);
+	if ((!article && safeRepoPath(path) !== path) || (content === null && !sha))
+		throw new Error("无效文件");
+	const result = await gh<{
+		commit: { sha: string };
+		content: { sha: string } | null;
+	}>(
+		BLOG.repo,
+		`/contents/${path.split("/").map(encodeURIComponent).join("/")}`,
+		token,
+		{
+			method: content === null ? "DELETE" : "PUT",
+			body: {
+				message,
+				branch: BLOG.branch,
+				...(sha ? { sha } : {}),
+				...(content === null ? {} : { content: toBase64(content) }),
+			},
+		},
+	);
+	if (!result.ok || !result.data?.commit?.sha) {
+		const stale = [409, 422].includes(result.status);
+		return {
+			ok: false,
+			status: stale ? 409 : 502,
+			message: stale
+				? "文件版本已变化，请保留修改并重新载入"
+				: "写入仓库失败，请检查仓库权限和网络",
+		} as const;
+	}
+	return {
+		ok: true,
+		commit: result.data.commit.sha,
+		sha: result.data.content?.sha ?? null,
+	} as const;
 }

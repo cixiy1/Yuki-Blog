@@ -618,17 +618,20 @@ function collabInviteHtml(
 		heading: `《${info.title}》`,
 		badge: { text: "邀请你共创", tone: "accent" },
 		body: [
-			paragraph(theme, `${info.inviter}把这篇的编辑权共享给了你。`),
+			paragraph(
+				theme,
+				`${info.inviter}邀请你协作。请在「我的文章」接受或拒绝邀请，接受后才能编辑。`,
+			),
 			sectionLabel(theme, "你能做什么"),
 			quoteBlock(
 				theme,
 				"能改正文、标题、摘要、标签与系列，也能传图。".concat(
 					info.published
-						? "这是一篇已发布的文章：保存会直接写进仓库，约 1 分钟后线上生效。"
+						? "这篇文章已发布，保存会直接提交到仓库并触发构建。"
 						: "稿子还没发布，提交审核与发布由作者来做。",
 				),
 			),
-			primaryButton(theme, info.link, "打开这篇"),
+			primaryButton(theme, info.link, "查看邀请"),
 			linkLine(theme, info.link),
 			hintText(
 				theme,
@@ -655,9 +658,9 @@ export async function sendCollabInviteMail(
 	const text = [
 		`${inviter}邀请你一起写《${title}》。`,
 		"",
-		"你能改正文、标题、摘要、标签与系列，也能传图。",
+		"请在「我的文章」接受或拒绝邀请。接受后可以编辑正文、标题、摘要、标签与系列。",
 		payload.published
-			? "这是一篇已发布的文章：保存会直接写进仓库，约 1 分钟后线上生效。"
+			? "这篇文章已发布，保存会直接提交到仓库并触发构建。"
 			: "稿子还没发布，提交审核与发布由作者来做。",
 		"",
 		`打开：${payload.link}`,
@@ -988,5 +991,30 @@ export function reviewWithdrawHtml(
 			),
 			primaryButton(theme, info.link, "打开审核队列"),
 		].join("\n"),
+	});
+}
+
+/** 不把访客输入或受限文章正文放进邮件，回站点后按正常权限阅读。 */
+export async function sendReplyMail(
+	env: Env,
+	to: string,
+	link: string,
+): Promise<MailResult> {
+	const { brand, theme } = await mailStyle(env, link);
+	const subject = "你的评论收到了新回复";
+	const note = "可以在账号设置中关闭评论回复邮件。";
+	return sendMail(env, {
+		to,
+		subject,
+		text: [subject, link, note].join("\n"),
+		html: renderMail(brand, theme, {
+			preheader: subject,
+			heading: subject,
+			body: [
+				paragraph(theme, "有一条新回复已公开。"),
+				primaryButton(theme, link, "查看回复"),
+				hintText(theme, note),
+			].join("\n"),
+		}),
 	});
 }

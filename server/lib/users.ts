@@ -15,6 +15,7 @@ export interface UserRow {
 	display_name: string;
 	avatar_url: string | null;
 	bio: string | null;
+	reply_mail: number;
 	password_enc: string | null;
 	password_updated_at: string | null;
 	session_epoch: number;
@@ -25,7 +26,7 @@ export interface UserRow {
 
 /** 显式列白名单：任何 SELECT * 都可能把 password_enc 带进日志或响应 */
 export const USER_COLUMNS =
-	"id, uid, account, email, email_verified_at, role, status, display_name, avatar_url, bio, password_enc, password_updated_at, session_epoch, last_login_at, created_at, updated_at";
+	"id, uid, account, email, email_verified_at, role, status, display_name, avatar_url, bio, reply_mail, password_enc, password_updated_at, session_epoch, last_login_at, created_at, updated_at";
 
 export function randomUid(): number {
 	return 100_000 + (Number.parseInt(randomDigits(6), 10) % 900_000);
@@ -107,6 +108,7 @@ export interface SessionUser {
 	avatar_url: string | null;
 	/** 个人简介，资料页要回显原值 */
 	bio: string | null;
+	reply_mail: number;
 	/** 有没有本地密码：纯 GitHub 登录的账号换邮箱时不要求填密码 */
 	has_password: number;
 	session_epoch: number;
@@ -123,6 +125,7 @@ export function toSessionUser(row: UserRow): SessionUser {
 		display_name: row.display_name,
 		avatar_url: row.avatar_url,
 		bio: row.bio,
+		reply_mail: row.reply_mail,
 		has_password: row.password_enc ? 1 : 0,
 		session_epoch: row.session_epoch,
 	};

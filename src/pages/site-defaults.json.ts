@@ -11,17 +11,37 @@
 import type { APIRoute } from "astro";
 import { announcementConfig } from "@/config/announcementConfig";
 import { backgroundWallpaper } from "@/config/backgroundWallpaper";
+import { booknavConfig } from "@/config/booknavConfig";
 import { friendsConfig, friendsPageConfig } from "@/config/friendsConfig";
 import { musicPlayerConfig } from "@/config/musicConfig";
+import { navBarConfig } from "@/config/navBarConfig";
 import { profileConfig } from "@/config/profileConfig";
+import { sidebarLayoutConfig } from "@/config/sidebarConfig";
 import { siteConfig } from "@/config/siteConfig";
 import { sponsorConfig } from "@/config/sponsorConfig";
+import { flattenBooks, flattenNav, flattenSidebar } from "@/config/structure";
 
 export const prerender = true;
 
 export const GET: APIRoute = () => {
 	const payload = {
+		structure: {
+			navigation: flattenNav(navBarConfig.links),
+			...flattenBooks(booknavConfig),
+			...flattenSidebar(sidebarLayoutConfig),
+		},
 		site: {
+			bilibili: { uid: siteConfig.bilibili?.uid },
+			bangumi: {
+				userId: siteConfig.bangumi?.userId,
+				mode: siteConfig.bangumi?.mode,
+			},
+			vndb: {
+				userId: siteConfig.vndb?.userId,
+				mode: siteConfig.vndb?.mode,
+				downloadCovers: siteConfig.vndb?.downloadCovers,
+			},
+			mal: { username: siteConfig.mal?.username },
 			title: siteConfig.title,
 			subtitle: siteConfig.subtitle,
 			description: siteConfig.description,

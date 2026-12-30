@@ -1,5 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
+import sharp from "sharp";
+import { publicContent } from "@/lib/public-content";
+import { getSortedPosts } from "@/utils/content-utils";
 
 /**
  * 仓库里图片资源的索引，给管理端「媒体库」和统一选择器用。
@@ -43,6 +46,8 @@ export interface MediaEntry {
 	origin: "public" | "content";
 	name: string;
 	bytes: number;
+	width?: number;
+	height?: number;
 	ext: string;
 	/** 文件修改时间（毫秒），列表按它倒序 */
 	at: number;
@@ -107,19 +112,15 @@ function toEntry(
 	};
 }
 
-/** 文章 slug：frontmatter 里写了就用它，否则用文件名（glob loader 的默认行为） */
-function postSlug(file: string, source: string): string {
-	const match = source.match(/^slug:\s*["']?([^"'\n]+)["']?\s*$/m);
-	if (match?.[1]?.trim()) return match[1].trim();
-	return path.basename(file).replace(/\.mdx?$/, "");
-}
-
-function collectRefs(files: MediaEntry[]): Record<string, string[]> {
+function collectRefs(
+	files: MediaEntry[],
+	publicIds: Map<string, string>,
+): Record<string, string[]> {
 	const posts: string[] = [];
 	walk(POSTS_DIR, posts);
 
 	const names = files.map((file) => file.name);
-	const refs: Record<string, string[]> = {};
+	const refs: Record<string, string[]> = Object.create(null);
 
 	for (const post of posts) {
 		if (!/\.mdx?$/.test(post)) continue;
@@ -129,7 +130,8 @@ function collectRefs(files: MediaEntry[]): Record<string, string[]> {
 		} catch {
 			continue;
 		}
-		const slug = postSlug(post, source);
+		// Keep deletion guards for every source, including unpublished drafts.
+		const slug = publicIds.get(path.resolve(post)) ?? "[受限文章]";
 		for (const name of names) {
 			// 按文件名匹配：封面 `./images/x.avif` 和正文插图都只是路径里的最后一段
 			if (!source.includes(name)) continue;
@@ -148,15 +150,28 @@ export async function GET(): Promise<Response> {
 		walk(root.dir, found);
 		for (const full of found) {
 			const entry = toEntry(full, root.origin);
-			if (entry) files.push(entry);
+			if (!entry) continue;
+			try {
+				const { width, height } = await sharp(full).metadata();
+				entry.width = width;
+				entry.height = height;
+			} catch {
+				/* 元数据不可读时仍然允许按文件名浏览。 */
+			}
+			files.push(entry);
 		}
 	}
 	files.sort((a, b) => b.at - a.at);
 
+	const publicIds = new Map<string, string>();
+	for (const post of await getSortedPosts()) {
+		if (post.filePath && publicContent(post.data))
+			publicIds.set(path.resolve(post.filePath), post.id);
+	}
 	const data: MediaIndex = {
 		generated: Date.now(),
 		files,
-		refs: collectRefs(files),
+		refs: collectRefs(files, publicIds),
 	};
 
 	return new Response(JSON.stringify(data), {

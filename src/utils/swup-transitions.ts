@@ -61,10 +61,27 @@ function finishProgressBar(): void {
  * Swup 页面切换编排（从 Layout.astro 迁出）。
  * 注册 link:click / content:replace / visit:start / page:view / visit:end 钩子。
  */
+let boundHooks: unknown;
 function registerSwupHooks(): void {
-	// 非首页全屏模式与 overlay 一致（内容在最上面），首页 hero 结构回顶即可，
-	// 均无需自定义 swup 回顶行为，保留默认滚动到顶部
-	// TODO: temp solution to change the height of the banner
+	if (boundHooks === window.swup.hooks) return;
+	boundHooks = window.swup.hooks;
+	let finishTimer: number | undefined;
+	const homeAt = (href: string) =>
+		pathsEqual(new URL(href, location.href).pathname, url("/"));
+	function syncBannerRoute() {
+		const home = homeAt(location.href);
+		document.body.classList.toggle("is-home", home);
+		document
+			.getElementById("navbar")
+			?.setAttribute("data-is-home", String(home));
+		syncBannerHomeTextVisibility();
+	}
+	window.swup.hooks.on("visit:abort", () => {
+		window.clearTimeout(finishTimer);
+		syncBannerRoute();
+		document.documentElement.classList.remove("is-page-transitioning");
+		finishProgressBar();
+	});
 	window.swup.hooks.on(
 		"link:click",
 		(_visit: unknown, { el }: { el: HTMLAnchorElement }) => {
@@ -134,6 +151,7 @@ function registerSwupHooks(): void {
 		}
 	});
 	window.swup.hooks.on("visit:start", (visit: { to: { url: string } }) => {
+		window.clearTimeout(finishTimer);
 		// Start progress bar（WAAPI 合成线程动画，不强制回流）
 		startProgressBar();
 
@@ -149,14 +167,19 @@ function registerSwupHooks(): void {
 
 		// 更新首页状态（body.is-home 驱动 CSS --content-top 等）
 		const bodyElement = document.querySelector("body") as HTMLElement;
-		const isHomePage = pathsEqual(visit.to.url, url("/"));
+		const isHomePage = homeAt(visit.to.url);
 		const wasHome = bodyElement.classList.contains("is-home");
 		const contentPanel = document.querySelector(
 			".content-panel",
 		) as HTMLElement | null;
 		// FLIP 只在 is-home 状态变化（首页↔非首页）时才有意义；文章↔文章、首页↔首页
 		// 类未变 → delta 必为 0，直接短路，避免常见切页白付两次强制布局读取
-		if (isHomePage !== wasHome && contentPanel) {
+		if (
+			!contentPanel ||
+			window.matchMedia("(prefers-reduced-motion: reduce)").matches
+		) {
+			bodyElement.classList.toggle("is-home", isHomePage);
+		} else if (isHomePage !== wasHome) {
 			const oldTop = contentPanel.getBoundingClientRect().top; // 类切换前读
 			bodyElement.classList.toggle("is-home", isHomePage);
 			const newTop = contentPanel.getBoundingClientRect().top; // 类切换后读
@@ -225,8 +248,8 @@ function registerSwupHooks(): void {
 		updateFullscreenTitleParallax();
 		syncFullscreenOverlays();
 		syncFullscreenBlur();
-		// 页面切换后同步首页标题显隐（body.is-home 已更新，按新页面重算 hidden 类）
-		syncBannerHomeTextVisibility();
+		// 重定向、回退或访问打断后，以最终地址恢复横幅和导航栏。
+		syncBannerRoute();
 		// 页面切换后按新页面刷新导航栏透明状态（全屏首页动态透明 / 非首页完全透明）
 		updateNavbarTransparency(
 			document.documentElement.getAttribute(
@@ -293,7 +316,7 @@ function registerSwupHooks(): void {
 		// Finish progress bar（WAAPI：快速填满后淡出）
 		finishProgressBar();
 
-		setTimeout(() => {
+		finishTimer = window.setTimeout(() => {
 			// Just make the transition looks better
 			// 移除页面切换保护，恢复过渡动画
 			document.documentElement.classList.remove("is-page-transitioning");

@@ -4,7 +4,7 @@ import AppIcon from "../components/AppIcon.vue";
 import EmptyState from "../components/EmptyState.vue";
 import LoadingState from "../components/LoadingState.vue";
 import PageHeader from "../components/PageHeader.vue";
-import { canReview } from "../lib/auth";
+import { canReviewPosts } from "../lib/auth";
 import { splitDate } from "../lib/posts";
 import {
 	approvePost,
@@ -105,7 +105,7 @@ async function submitReject(item: QueueItem): Promise<void> {
 }
 
 onMounted(() => {
-	if (canReview.value) {
+	if (canReviewPosts.value) {
 		void load();
 		// 点开正文要用的 Markdown 渲染器有 3.7 MB，趁现在读列表先拉下来
 		preloadVditorCore();
@@ -125,7 +125,7 @@ onMounted(() => {
 				<button
 					type="button"
 					class="btn-regular"
-					:disabled="loading || !canReview"
+					:disabled="loading || !canReviewPosts"
 					@click="load()"
 				>
 					<AppIcon name="refresh" :size="15" />
@@ -138,7 +138,7 @@ onMounted(() => {
 		<p v-else-if="notice" class="notice">{{ notice }}</p>
 
 		<EmptyState
-			v-if="!canReview"
+			v-if="!canReviewPosts"
 			icon="admin"
 			title="这块只对审核员开放"
 			desc="需要审核员或管理员权限，找站长开通。"

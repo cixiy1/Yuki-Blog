@@ -53,7 +53,7 @@ const statusFilters = PROJECT_STATUS_KEYS.filter((key) =>
 					<Icon name="material-symbols:rocket-launch" />
 				</div>
 				<div>
-					<h2>{title}</h2>
+					<div class="flex flex-wrap items-baseline gap-4"><h2>{title}</h2><a href="/timeline/" class="text-sm text-(--btn-content) hover:underline">时间轴 ↗</a></div>
 					{description && <p>{description}</p>}
 				</div>
 			</div>

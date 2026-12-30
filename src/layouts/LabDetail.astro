@@ -1,0 +1,58 @@
+---
+import { labs } from "@/config/labsConfig";
+import KnowledgeLayout from "@/layouts/KnowledgeLayout.astro";
+import { publicContent } from "@/lib/public-content";
+import { getSortedPosts } from "@/utils/content-utils";
+import { getPostUrlBySlug } from "@/utils/url-utils";
+
+interface Props {
+	id: string;
+}
+const { id } = Astro.props;
+const lab = labs.find((l) => l.id === id);
+if (!lab) throw new Error(`Unknown lab ${id}`);
+const post =
+	lab.post &&
+	(await getSortedPosts()).find(
+		(p) => p.id === lab.post && publicContent(p.data),
+	);
+const next = labs[(labs.indexOf(lab) + 1) % labs.length];
+---
+<KnowledgeLayout current="labs" title={lab.title} description={lab.intro} wide>
+ <p class="description">{lab.intro}</p>
+ <div class="demo"><slot/></div>
+ <p class="meta limit">{lab.note}</p>
+ <details class="reading section-line">
+  <summary>开发记录与参考资料</summary>
+  <p>{lab.log}</p>
+  {post&&<a class="text-link" href={getPostUrlBySlug(post.id)}>{post.data.title} ↗</a>}
+  <a class="text-link" href={lab.paper[1]}>{lab.paper[0]} ↗</a>
+  <div class="actions">
+   <a class="text-link" data-no-swup download={lab.id+".txt"} href={"/labs/source/"+lab.id+".txt"}>下载演示源码</a>
+   {lab.resources?.map(([label,url])=><a class="text-link" data-no-swup={url.endsWith(".zip")||undefined} href={url}>{label} ↗</a>)}
+  </div>
+ </details>
+ <details class="reading section-line replay">
+  <summary>观看操作演示</summary>
+  <p class="meta">无声录屏 · {lab.intro}</p>
+  <video preload="none" muted controls playsinline aria-label={lab.title+" · 无声操作演示"} src={"/assets/labs/"+lab.id+".mp4"}>
+   <a href={"/assets/labs/"+lab.id+".mp4"}>下载演示视频</a>
+  </video>
+ </details>
+ <div class="more section-line meta">
+  <a href="/labs/">← 全部实验</a>
+  <a href={"/labs/"+next.id+"/"}>{next.title} →</a>
+ </div>
+</KnowledgeLayout>
+<style>
+.description{max-width:48em;margin-bottom:1.25rem;line-height:1.85}
+.demo{margin:1rem 0}
+.limit{margin:1.4rem 0}
+.reading{font-size:.94rem}
+.reading summary{cursor:pointer;font-size:1.05rem;font-weight:650;color:var(--ink)}
+.reading p{margin:.9rem 0;max-width:49rem}
+.reading>a{display:block;margin:.38rem 0}
+.reading .actions{margin-top:.8rem;gap:.55rem 1.1rem}
+.replay video{display:block;width:100%;max-width:56rem;margin:1rem auto 0;aspect-ratio:5/4;background:var(--faint);border-radius:.7rem}
+.more{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;flex-wrap:wrap;padding-bottom:0}
+</style>

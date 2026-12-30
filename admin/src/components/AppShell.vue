@@ -5,14 +5,17 @@
  * 不是后台模板里那种贴边到底的深色侧栏。
  * 底色不跟主题色相走，否则整页铺开就是一片绿。
  */
-import { computed, defineAsyncComponent, ref, watch } from "vue";
-import { canReview, isAdmin, logout, user } from "../lib/auth";
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { api } from "../lib/api";
+import { canReviewPosts, canReview, isAdmin, logout, user } from "../lib/auth";
 import { isDark, toggleTheme } from "../lib/theme";
 import { editOrigin, go, type RouteName, route } from "../router";
 import MyPosts from "../views/MyPosts.vue";
 import Overview from "../views/OverviewPage.vue";
 import AppIcon from "./AppIcon.vue";
 
+const CollectionAdmin = defineAsyncComponent(() => import("../views/CollectionAdmin.vue"));
+const Deployments = defineAsyncComponent(() => import("../views/Deployments.vue"));
 const AllPosts = defineAsyncComponent(() => import("../views/AllPosts.vue"));
 const AuditLog = defineAsyncComponent(() => import("../views/AuditLog.vue"));
 const CommentsAdmin = defineAsyncComponent(() => import("../views/CommentsAdmin.vue"));
@@ -28,11 +31,18 @@ const SeriesAdmin = defineAsyncComponent(() => import("../views/SeriesAdmin.vue"
 const SiteSettings = defineAsyncComponent(() => import("../views/SiteSettings.vue"));
 const UsersAdmin = defineAsyncComponent(() => import("../views/UsersAdmin.vue"));
 
+const PrivateLibrary = defineAsyncComponent(() => import("../views/PrivateLibrary.vue"));
+const Insights = defineAsyncComponent(() => import("../views/Insights.vue"));
 const VIEWS: Record<RouteName, unknown> = {
 	overview: Overview,
+	insights: Insights,
+	"library":PrivateLibrary,
 	posts: MyPosts,
 	"all-posts": AllPosts,
 	"post-edit": PostEdit,
+	dynamic: CollectionAdmin,
+	projects: CollectionAdmin,
+	deployments: Deployments,
 	pages: PagesAdmin,
 	"page-edit": PageEdit,
 	series: SeriesAdmin,
@@ -48,6 +58,7 @@ const VIEWS: Record<RouteName, unknown> = {
 
 const current = computed(() => {
 	const now = route.value;
+	if (["dynamic", "projects", "deployments", "insights", "settings"].includes(now.name) && !isAdmin.value) return Overview;
 	// /review/<id> 复用 review 这一段前缀，侧栏高亮才不会掉
 	if (now.name === "review" && now.id) return ReviewDetail;
 	return VIEWS[now.name] ?? Overview;
@@ -81,6 +92,7 @@ const navGroups = computed<NavGroup[]>(() => {
 							},
 						]
 					: []),
+				{ key:"library",label:"私人知识库",icon:"review",path:"/library" },
 				{ key: "posts", label: "我的文章", icon: "posts", path: "/posts" },
 				{ key: "pages", label: "页面", icon: "page", path: "/pages" },
 				{ key: "series", label: "系列管理", icon: "layers", path: "/series" },
@@ -95,24 +107,31 @@ const navGroups = computed<NavGroup[]>(() => {
 			],
 		},
 	];
-	if (canReview.value) {
+	if (canReviewPosts.value) {
 		groups.push({
 			label: "审核",
 			items: [
 				{ key: "review", label: "审核队列", icon: "review", path: "/review" },
-				{
-					key: "comments",
+				...(canReview.value?[{
+					key: "comments" as RouteName,
 					label: "评论",
 					icon: "comment",
 					path: "/comments",
-				},
+				}]:[]),
 			],
 		});
 	}
 	if (isAdmin.value) {
+		groups[0].items.splice(3, 0,
+			{ key: "dynamic", label: "说说", icon: "comment", path: "/dynamic" },
+			{ key: "projects", label: "项目", icon: "components", path: "/projects" },
+			{ key: "friends", label: "友链", icon: "link", path: "/settings/friends" },
+		);
 		groups.push({
 			label: "管理",
 			items: [
+				{ key: "insights", label: "数据分析", icon: "view-grid", path: "/insights" },
+				{ key: "deployments", label: "发布状态", icon: "globe", path: "/deployments" },
 				{ key: "users", label: "用户管理", icon: "users", path: "/users" },
 				{ key: "audit", label: "审计日志", icon: "audit", path: "/audit" },
 				{
@@ -127,7 +146,31 @@ const navGroups = computed<NavGroup[]>(() => {
 	return groups;
 });
 
+const counts = ref<Record<string, number>>({});
+let timer: number | undefined;
+let revision = 0;
+async function refreshCounts() {
+	if (!canReviewPosts.value || document.hidden) return;
+	const current = ++revision;
+	try {
+		const result = await api.get<Record<string, number>>("/api/admin/pending-counts");
+		if (revision === current) counts.value = result;
+	} catch { /* 断网时保留上一次读数 */ }
+}
+onMounted(() => {
+	if (!canReviewPosts.value) return;
+	void refreshCounts();
+	timer = window.setInterval(refreshCounts, 60000);
+	window.addEventListener("focus", refreshCounts);
+	window.addEventListener("moderation-change", refreshCounts);
+});
+onBeforeUnmount(() => {
+	window.clearInterval(timer);
+	window.removeEventListener("focus", refreshCounts);
+	window.removeEventListener("moderation-change", refreshCounts);
+});
 const activeKey = computed(() => {
+	if (route.value.name === "settings" && route.value.tab === "friends") return "friends";
 	if (route.value.name === "post-edit") {
 		// D1 草稿只可能从「我的文章」进；仓库文章两个列表都能进，看最后一次点选。
 		// 以前一律归到「全站文章」，从「我的文章」点编辑时高亮会跳走。
@@ -196,6 +239,7 @@ const roleLabel = computed(() => {
 					>
 						<AppIcon :name="item.icon" :size="17" />
 						<span>{{ item.label }}</span>
+						<span v-if="counts[item.key]" class="pending-badge" :aria-label="`${counts[item.key]} 条待审`">{{ counts[item.key] > 99 ? "99+" : counts[item.key] }}</span>
 					</a>
 				</div>
 			</nav>
@@ -252,12 +296,13 @@ const roleLabel = computed(() => {
 		</aside>
 
 		<main class="page">
-			<component :is="current" />
+			<component :is="current" :key="route.name" />
 		</main>
 	</div>
 </template>
 
 <style scoped>
+.pending-badge { margin-left:auto;min-width:1.2rem;padding:0 .3rem;border-radius:1rem;color:white;background:#bc3349;font-size:.72rem;text-align:center;line-height:1.2rem; }
 .app {
 	display: grid;
 	grid-template-columns: var(--sidebar-width) minmax(0, 1fr);

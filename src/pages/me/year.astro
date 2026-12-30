@@ -1,0 +1,8 @@
+---
+import AnnualReport from "@/components/user/AnnualReport.svelte";
+import KnowledgeLayout from "@/layouts/KnowledgeLayout.astro";
+---
+<KnowledgeLayout title="年度报告" current="me/year" description="按年预览公开创作、研究进展和阅读统计">
+ <meta slot="head" name="robots" content="noindex, nofollow"/>
+ <AnnualReport client:load/>
+</KnowledgeLayout>

@@ -7,6 +7,7 @@ export interface SessionUser {
 	account: string;
 	email: string;
 	role: string;
+	org_review?:boolean;
 	status: string;
 	email_verified: number;
 	display_name: string;

@@ -19,6 +19,7 @@ export async function GET(): Promise<Response> {
 			.filter((post) => !post.data.draft && post.data.visibility !== "public")
 			.map(async (post) => ({
 				slug: post.id,
+				locked: !!post.data.password,
 				title: post.data.title,
 				description: post.data.description,
 				published: post.data.published.getTime(),

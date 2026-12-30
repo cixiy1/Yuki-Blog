@@ -39,3 +39,10 @@ export const pinnedLabels: Record<string, string> = {
 	"software-2615-schedule": "动态课表",
 	"hello-yuki-blog": "自我介绍",
 };
+
+export function topicFor(tags: string[]): string {
+	return (
+		researchTopics.find((t) => t.tags.some((tag) => tags.includes(tag)))
+			?.slug ?? ""
+	);
+}

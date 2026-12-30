@@ -8,6 +8,8 @@ import { api } from "./api";
  */
 export interface CollabMember {
 	uid: number;
+	status: "active" | "pending";
+	org_id: number | null;
 	account: string;
 	display_name: string | null;
 	avatar_url: string | null;
@@ -21,6 +23,7 @@ export interface CollabState {
 	limit: number;
 	/** 当前登录者能不能加人/踢人（作者与管理员才行） */
 	canManage: boolean;
+	sync: { id: number; name: string }[];
 	members: CollabMember[];
 }
 
@@ -37,17 +40,11 @@ export interface CollabMutation {
 	members: CollabMember[];
 }
 
-export function inviteCollab(
-	slug: string,
-	account: string,
-): Promise<CollabMutation> {
+export function inviteCollab(slug: string, account: string): Promise<CollabMutation> {
 	return api.post<CollabMutation>("/api/collab/invite", { slug, account });
 }
 
-export function revokeCollab(
-	slug: string,
-	uid: number,
-): Promise<CollabMutation> {
+export function revokeCollab(slug: string, uid: number): Promise<CollabMutation> {
 	return api.post<CollabMutation>("/api/collab/revoke", { slug, uid });
 }
 
@@ -65,6 +62,7 @@ export interface CollabOrgInvite {
 export function inviteCollabOrg(
 	slug: string,
 	orgId: number,
+	sync = false,
 ): Promise<CollabOrgInvite> {
-	return api.post<CollabOrgInvite>("/api/collab/invite-org", { slug, orgId });
+	return api.post<CollabOrgInvite>("/api/collab/invite-org", { slug, orgId, sync });
 }

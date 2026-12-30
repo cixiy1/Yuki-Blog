@@ -1,7 +1,5 @@
 ---
 import { Image, Picture } from "astro:assets";
-import * as path from "node:path";
-import type { ImageMetadata } from "astro";
 import type { ImageFormat, ResponsiveImageLayout } from "@/types/config";
 import {
 	getFallbackFormat,
@@ -10,6 +8,7 @@ import {
 	shouldAddNoReferrer,
 } from "@/utils/image-utils";
 import { getLqipProps } from "@/utils/lqip-utils";
+import { loadLocalImage } from "@/utils/schema-image";
 import { url } from "@/utils/url-utils";
 
 interface Props {
@@ -61,36 +60,10 @@ const {
 const fallbackFormat = getFallbackFormat();
 const className = Astro.props.class;
 
-const isLocal = !(
-	src.startsWith("/") ||
-	src.startsWith("http") ||
-	src.startsWith("https") ||
-	src.startsWith("data:")
-);
-const isPublic = src.startsWith("/");
-
-// TODO temporary workaround for images dynamic import
-// https://github.com/withastro/astro/issues/3373
-let img: ImageMetadata | null = null;
-if (isLocal) {
-	const files = import.meta.glob<ImageMetadata>(
-		"../../**/*.{png,jpg,jpeg,webp,avif}",
-		{
-			import: "default",
-		},
-	);
-	let normalizedPath = path
-		.normalize(path.join("../../", basePath, src))
-		.replace(/\\/g, "/");
-	const file = files[normalizedPath];
-	if (!file) {
-		console.error(
-			`\n[ERROR] Image file not found: ${normalizedPath.replace("../../", "src/")}`,
-		);
-	} else {
-		img = await file();
-	}
-}
+const isPublic = src.startsWith("/") && !src.startsWith("//");
+const isLocal = !src.startsWith("/") && !/^(?:https?:|data:|blob:)/i.test(src);
+// 与结构化数据共用构建期图片表，同一路径只做一次模块解析。
+const img = isLocal ? await loadLocalImage(src, basePath) : null;
 
 const imageClass = fadeIn
 	? "w-full h-full object-cover opacity-0 transition-opacity duration-500 ease-out"

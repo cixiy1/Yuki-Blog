@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
-import { ApiError } from "../lib/api";
+import { api, ApiError } from "../lib/api";
 import {
 	type CollabMember,
 	getCollab,
@@ -34,6 +34,20 @@ const inputEl = ref<HTMLInputElement | null>(null);
 const orgs = ref<OrgSummary[]>([]);
 const orgId = ref("");
 const orgBusy = ref(false);
+const sync = ref(false);
+const groups = ref<{ id: number; name: string }[]>([]);
+async function unsync(orgId: number) {
+	busy.value = true;
+	try {
+		await api.post("/api/collab/unsync", { slug: props.slug, orgId });
+		await load();
+		notice.value = "已停止自动邀请。现有邀请与成员可在下方单独移除。";
+	} catch (e) {
+		errorText.value = e instanceof Error ? e.message : "停止同步失败";
+	} finally {
+		busy.value = false;
+	}
+}
 
 const canInvite = computed(
 	() => props.canManage && members.value.length < limit.value && !busy.value,
@@ -46,6 +60,7 @@ async function load(): Promise<void> {
 		const state = await getCollab(props.slug);
 		members.value = state.members;
 		limit.value = state.limit;
+		groups.value = state.sync;
 	} catch (err) {
 		errorText.value = err instanceof ApiError ? err.message : "读不到协作名单";
 	} finally {
@@ -100,12 +115,13 @@ async function onInviteOrg(): Promise<void> {
 	orgBusy.value = true;
 	errorText.value = "";
 	try {
-		const result = await inviteCollabOrg(props.slug, id);
+		const result = await inviteCollabOrg(props.slug, id, sync.value);
+		if (sync.value) await load();
+		sync.value = false;
 		members.value = result.members;
 		const mail = result.mails;
-		const parts = [`整组加了 ${result.added} 人`];
-		if (result.skipped > 0)
-			parts.push(`跳过 ${result.skipped} 人（自己或已在名单里）`);
+		const parts = [`已邀请  ${result.added} 人`];
+		if (result.skipped > 0) parts.push(`跳过 ${result.skipped} 人（自己或已在名单里）`);
 		if (mail.sent > 0) parts.push(`${mail.sent} 封通知已发出`);
 		if (mail.no_email > 0) parts.push(`${mail.no_email} 人没填邮箱`);
 		if (mail.no_mailer > 0) parts.push("站点没配发信通道，邮件没发");
@@ -167,7 +183,7 @@ function who(member: CollabMember): string {
 				<div>
 					<h2 class="cl-title">协作</h2>
 					<p class="cl-tip">
-						名单里的人能改这一篇的正文与属性，但删文章、改可见范围、邀请别人都不行。
+						对方接受后才能编辑。待确认的邀请也会占用名额，草稿发布后需由管理员重新授权。
 					</p>
 				</div>
 				<button type="button" class="cl-x" aria-label="关闭" @click="emit('close')">
@@ -197,7 +213,7 @@ function who(member: CollabMember): string {
 
 			<div v-if="canManage && orgs.length > 0" class="cl-invite cl-invite-org">
 				<select v-model="orgId" class="cl-input" :disabled="!canInvite || orgBusy">
-					<option value="">按组织整组加入…</option>
+					<option value="">按组织整组邀请…</option>
 					<option v-for="org in orgs" :key="org.id" :value="String(org.id)">
 						{{ org.name }}（{{ org.members }} 人）
 					</option>
@@ -215,24 +231,33 @@ function who(member: CollabMember): string {
 			<p v-if="errorText" class="cl-error">{{ errorText }}</p>
 			<p v-else-if="notice" class="cl-notice">{{ notice }}</p>
 
+			<label v-if="canManage && orgs.length" class="cl-notice"
+				><input type="checkbox" v-model="sync" />
+				同时邀请今后加入该组织的成员（满员时跳过，离组后收回组织授权）</label
+			>
+			<p v-for="group in groups" :key="group.id" class="cl-notice">
+				{{ group.name }} 已启用自动邀请
+				<button type="button" class="btn-ghost" :disabled="busy" @click="unsync(group.id)">
+					停止自动邀请
+				</button>
+			</p>
 			<div class="cl-body">
 				<p v-if="loading" class="cl-empty">读取中…</p>
 				<p v-else-if="members.length === 0" class="cl-empty">
-					还没有协作者。邀请之后，对方在「我的文章」里就能看到这一篇。
+					暂无协作者。对方可在「我的文章」中接受邀请。
 				</p>
 				<ul v-else class="cl-list">
 					<li v-for="member in members" :key="member.uid" class="cl-row">
 						<span class="cl-avatar">
-							<img
-								v-if="member.avatar_url"
-								:src="member.avatar_url"
-								:alt="who(member)"
-							/>
+							<img v-if="member.avatar_url" :src="member.avatar_url" :alt="who(member)" />
 							<span v-else>{{ who(member).slice(0, 1) }}</span>
 						</span>
 						<span class="cl-text">
 							<span class="cl-name">{{ who(member) }}</span>
-							<span class="cl-account">@{{ member.account }} · uid {{ member.uid }}</span>
+							<span class="cl-account"
+								>@{{ member.account }} · {{ member.status === "pending" ? "待确认" : "协作中"
+								}}{{ member.org_id ? " · 组织邀请" : "" }}</span
+							>
 						</span>
 						<button
 							v-if="canManage"
@@ -241,7 +266,7 @@ function who(member: CollabMember): string {
 							:disabled="busy"
 							@click="onRevoke(member)"
 						>
-							移除
+							{{ member.status === "pending" ? "撤回" : "移除" }}
 						</button>
 					</li>
 				</ul>

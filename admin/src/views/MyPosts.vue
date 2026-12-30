@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { api } from "../lib/api";
 import { computed, onMounted, ref } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import EmptyState from "../components/EmptyState.vue";
@@ -59,17 +60,45 @@ const tabOptions = computed(() =>
 	FILTERS.map((filter) => ({
 		key: filter.key,
 		label: filter.label,
-		count: loading.value
-			? undefined
-			: (counts.value[filter.status ?? "all"] ?? 0),
+		count: loading.value ? undefined : (counts.value[filter.status ?? "all"] ?? 0),
 	})),
 );
+
+type Invitation = {
+	id: number;
+	generation: number;
+	post_id: number;
+	inviter: string;
+	title: string;
+	org?: string;
+};
+const invitations = ref<Invitation[]>([]);
+const responding = ref(false);
+async function answer(invitation: Invitation, accept: boolean) {
+	if (responding.value) return;
+	responding.value = true;
+	try {
+		await api.post("/api/collab/respond", {
+			id: invitation.id,
+			generation: invitation.generation,
+			accept,
+		});
+		await refresh();
+		notice.value = accept ? "已接受，文章已加入列表。" : "已拒绝协作邀请。";
+	} catch (e) {
+		await refresh();
+		errorText.value = e instanceof Error ? e.message : "处理失败";
+	} finally {
+		responding.value = false;
+	}
+}
 
 async function refresh(): Promise<void> {
 	loading.value = true;
 	errorText.value = "";
 	try {
 		posts.value = await listPosts();
+		invitations.value = (await api.get<{ invites: Invitation[] }>("/api/collab/invites")).invites;
 	} catch (error) {
 		errorText.value = error instanceof Error ? error.message : "读取失败";
 	} finally {
@@ -115,19 +144,14 @@ async function onSubmit(post: PostSummary): Promise<void> {
 		notice.value = `《${post.title}》已提交审核`;
 		await refresh();
 	} catch (error) {
-		errorText.value =
-			error instanceof ApiError ? error.message : "提交失败，请重试";
+		errorText.value = error instanceof ApiError ? error.message : "提交失败，请重试";
 	} finally {
 		busyId.value = 0;
 	}
 }
 
 async function onWithdraw(post: PostSummary): Promise<void> {
-	if (
-		!window.confirm(
-			`撤回《${post.title}》？撤回后回到草稿可以继续改，审核人会收到提醒。`,
-		)
-	) {
+	if (!window.confirm(`撤回《${post.title}》？撤回后回到草稿可以继续改，审核人会收到提醒。`)) {
 		return;
 	}
 	busyId.value = post.id;
@@ -164,9 +188,7 @@ async function onDelete(post: PostSummary): Promise<void> {
  */
 async function onDeleteRepo(post: PostSummary): Promise<void> {
 	if (
-		!window.confirm(
-			`删除《${post.title}》？会从仓库删掉文件并触发构建，站点上这条链接就没了。`,
-		)
+		!window.confirm(`删除《${post.title}》？会从仓库删掉文件并触发构建，站点上这条链接就没了。`)
 	) {
 		return;
 	}
@@ -194,23 +216,28 @@ onMounted(refresh);
 
 <template>
 	<div>
-		<PageHeader
-			title="我的文章"
-			desc="署名为你的全部文章。草稿存在站内，随时可以继续改。"
-		>
+		<PageHeader title="我的文章" desc="署名为你的全部文章。草稿存在站内，随时可以继续改。">
 			<template #actions>
-				<button
-					type="button"
-					class="btn-primary"
-					:disabled="busyId === -1"
-					@click="onCreate"
-				>
+				<button type="button" class="btn-primary" :disabled="busyId === -1" @click="onCreate">
 					<AppIcon name="plus" :size="16" />
 					新建文章
 				</button>
 			</template>
 		</PageHeader>
 
+		<div v-for="invitation in invitations" :key="invitation.id" class="notice">
+			<strong>{{ invitation.inviter }}</strong>
+			{{ invitation.org ? "通过「" + invitation.org + "」" : "" }} 邀请你共同编辑《{{
+				invitation.title
+			}}》。
+			{{ invitation.post_id ? "发布前可编辑草稿。" : "文章已经发布，保存会直接提交到仓库。" }}
+			<button class="btn-primary" :disabled="responding" @click="answer(invitation, true)">
+				接受
+			</button>
+			<button class="btn-ghost" :disabled="responding" @click="answer(invitation, false)">
+				拒绝
+			</button>
+		</div>
 		<SegTabs v-model="activeFilter" :options="tabOptions" class="tabs" />
 
 		<p v-if="notice" class="notice">{{ notice }}</p>
@@ -248,15 +275,8 @@ onMounted(refresh);
 		>
 			<template #actions="{ post }">
 				<template v-if="post.origin === 'repo'">
-					<button type="button" class="btn-regular act" @click="goRepoEdit(post.slug)">
-						编辑
-					</button>
-					<a
-						class="btn-ghost act"
-						:href="`/posts/${post.slug}/`"
-						target="_blank"
-						rel="noopener"
-					>
+					<button type="button" class="btn-regular act" @click="goRepoEdit(post.slug)">编辑</button>
+					<a class="btn-ghost act" :href="`/posts/${post.slug}/`" target="_blank" rel="noopener">
 						<AppIcon name="external" :size="15" />
 					</a>
 					<button
@@ -308,8 +328,7 @@ onMounted(refresh);
 					</button>
 					<button
 						v-if="
-							isEditable(post.status) ||
-							(isAdmin && post.status === 'published' && post.repo_path)
+							isEditable(post.status) || (isAdmin && post.status === 'published' && post.repo_path)
 						"
 						type="button"
 						class="btn-ghost act danger"

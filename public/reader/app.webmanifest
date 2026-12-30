@@ -1,0 +1,15 @@
+{
+  "id": "/reader/",
+  "name": "雪穗博客 · 阅读中心",
+  "short_name": "雪穗阅读",
+  "start_url": "/reader/",
+  "scope": "/",
+  "display": "standalone",
+  "lang": "zh-CN",
+  "theme_color": "#155e50",
+  "background_color": "#f7f9f8",
+  "icons": [
+    {"src": "/favicon/favicon-light-192.png","sizes":"192x192","type":"image/png"},
+    {"src": "/reader/icon.png","sizes":"512x512","type":"image/png"}
+  ]
+}

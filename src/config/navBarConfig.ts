@@ -4,7 +4,9 @@ import {
 	type NavBarSearchConfig,
 	NavBarSearchMethod,
 } from "../types/navBarConfig";
+import { overrideFor } from "./site-overrides";
 import { statsConfig } from "./statsConfig";
+import { buildNav, type Structure } from "./structure";
 
 // ============================================================================
 // 导航栏配置 - 根据顺序动态生成导航栏链接
@@ -25,7 +27,13 @@ const getDynamicNavBarConfig = (): NavBarConfig => {
 		children: [
 			// 归档
 			LinkPresets.Archive,
+			{
+				name: "数字花园",
+				url: "/garden/",
+				icon: "material-symbols:hub-outline",
+			},
 			LinkPresets.Research,
+			{ name: "搜索与问答", url: "/search/", icon: "material-symbols:search" },
 
 			// 分类
 			LinkPresets.Categories,
@@ -66,6 +74,12 @@ const getDynamicNavBarConfig = (): NavBarConfig => {
 
 			// 项目
 			LinkPresets.Projects,
+			{
+				name: "实验室",
+				url: "/labs/",
+				icon: "material-symbols:science-outline",
+			},
+			{ name: "时间轴", url: "/timeline/", icon: "material-symbols:timeline" },
 
 			// 相册
 			LinkPresets.Gallery,
@@ -249,4 +263,8 @@ export const LinkPresets: Record<string, NavBarLink> = {
 	},
 };
 
-export const navBarConfig: NavBarConfig = getDynamicNavBarConfig();
+const customNav = overrideFor<Structure>("structure").navigation;
+
+export const navBarConfig: NavBarConfig = customNav
+	? { links: buildNav(customNav) }
+	: getDynamicNavBarConfig();

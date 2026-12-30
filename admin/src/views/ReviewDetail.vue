@@ -20,7 +20,7 @@ import {
 import AppIcon from "../components/AppIcon.vue";
 import LoadingState from "../components/LoadingState.vue";
 import PageHeader from "../components/PageHeader.vue";
-import { canReview } from "../lib/auth";
+import { canReviewPosts } from "../lib/auth";
 import { formatTime } from "../lib/posts";
 import {
 	addReviewNote,
@@ -377,7 +377,7 @@ function focusNote(note: ReviewNote): void {
 }
 
 async function load(): Promise<void> {
-	if (!canReview.value) {
+	if (!canReviewPosts.value) {
 		loading.value = false;
 		return;
 	}
@@ -455,6 +455,7 @@ async function onApprove(): Promise<void> {
 			post.value.id,
 			approveNote.value.trim(),
 		);
+		window.dispatchEvent(new Event("moderation-change"));
 		notice.value = mailedTo
 			? `《${post.value.title}》已通过，回信发到了 ${mailedTo}，约一分钟后上线`
 			: `《${post.value.title}》已通过，约一分钟后上线；作者没填邮箱，备注没发出去`;
@@ -477,6 +478,7 @@ async function onReject(): Promise<void> {
 	errorText.value = "";
 	try {
 		await rejectPost(post.value.id, note);
+		window.dispatchEvent(new Event("moderation-change"));
 		notice.value = `《${post.value.title}》已退回`;
 		setTimeout(() => go("/review"), 900);
 	} catch (error) {
@@ -520,7 +522,7 @@ onBeforeUnmount(() => {
 		<p v-if="errorText" class="error">{{ errorText }}</p>
 		<p v-else-if="notice" class="notice">{{ notice }}</p>
 
-		<p v-if="!canReview" class="state">审核只对审核员与管理员开放。</p>
+		<p v-if="!canReviewPosts" class="state">此账号没有可用的审核权限。</p>
 		<LoadingState v-else-if="loading" variant="doc" :rows="7" />
 
 		<div v-else-if="post" class="review">
