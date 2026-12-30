@@ -230,3 +230,13 @@ body.wallpaper-transparent .custom-md {
   }
 }
 
+
+.custom-md iframe[data-article-embed] {
+  width: 100%;
+  border: 0;
+  color-scheme: light;
+}
+
+.dark .custom-md iframe[data-article-embed] {
+  color-scheme: dark;
+}

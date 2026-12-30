@@ -1,0 +1,23 @@
+<section class="lab">
+<em>01　 /　动手计算</em>
+<h3>让一个权重沿着曲线移动</h3>
+<p>横轴是权重，纵轴是损失。橙点标出当前位置。试着把学习率调到 0.5，连续走两步。</p>
+<svg viewBox="0 0 566 220" id="plot1" role="img" aria-label="损失曲线与当前权重">
+</svg>
+<label>权重 w<input aria-label="权重 w" type="range" id="w" value="1" min="0" max="6" step="0.000001">
+<output id="wn" for="w">
+</output>
+</label>
+<label>学习率<input aria-label="学习率" type="range" id="rate" value="0.1" min="0" max="0.6" step="0.025">
+<output id="rn" for="rate">
+</output>
+</label>
+<div class="numbers" id="m1" aria-live="polite">
+</div>
+<div class="tools">
+<button type="button" id="step1" class="primary">走一步</button>
+<button type="button" id="reset1">恢复初值</button>
+</div>
+<p id="hint1">
+</p>
+</section>

@@ -1,0 +1,29 @@
+<section class="lab">
+<em>03　 /　训练六个参数</em>
+<h3>两个头会怎样配合？</h3>
+<p>横轴是更新次数，纵轴是读取第一张卡片的百分比。绿色是头 1，橙色是头 2。两条曲线完全重合时只看得到橙色。</p>
+<label>实验条件<select id="mode">
+<option value="split">两个输出各报一张</option>
+<option value="swap">交换两个头的初始条件</option>
+<option value="equal">两个头完全对称</option>
+<option value="same">两个输出都报第一张</option>
+</select>
+</label>
+<svg viewBox="0 0 566 220" id="plot3" role="img" aria-label="两个头读取第一张的比例随训练变化">
+</svg>
+<label>训练进度<input aria-label="训练进度" type="range" id="steps" value="30" min="0" max="200" step="1">
+<output id="sn" for="steps">
+</output>
+</label>
+<div class="tools">
+<button type="button" id="add" class="primary">训练 1 步</button>
+<button type="button" id="more">再走 10 步</button>
+<button type="button" id="end">看第 200 步</button>
+<button type="button" id="reset3">回到第 0 步</button>
+</div>
+<div class="numbers" id="m3" aria-live="polite">
+</div>
+<pre id="params">
+</pre>
+<small>每次切换条件，页面从对应的初值重算到所选步数。</small>
+</section>
