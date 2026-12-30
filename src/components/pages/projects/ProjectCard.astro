@@ -61,6 +61,7 @@ const coverClass = gridCoverFullWidth
     {image ? (
       <CoverImage
         src={image}
+        position={image === "/assets/projects/north-campus-west.webp" ? "center bottom" : "center"}
         basePath={basePath}
         alt={title}
         class="w-full h-full transition-transform duration-300 group-hover:scale-110"

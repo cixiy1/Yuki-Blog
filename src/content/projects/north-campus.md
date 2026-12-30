@@ -4,7 +4,7 @@ published: 2026-12-30
 draft: false
 order: 110
 description: "在浏览器里走一遍广东机电北校区，从宿舍楼到食堂，再把游戏镜头与现场照片并排比较。"
-image: "/assets/projects/north-campus.jpg"
+image: "/assets/projects/north-campus-west.webp"
 status: "published"
 tags: ["三维建模", "校园", "WebGL"]
 link:
