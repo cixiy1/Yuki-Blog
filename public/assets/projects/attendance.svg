@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="480" viewBox="0 0 960 480" role="img" aria-label="教学周考勤与表格导出示意">
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#073d49"/><stop offset="1" stop-color="#089782"/></linearGradient>
+    <pattern id="cells" width="65" height="60" patternUnits="userSpaceOnUse"><rect width="53" height="48" rx="9" fill="#d5eee9"/></pattern>
+  </defs>
+  <path d="M0 0H960V480H0Z" fill="url(#bg)"/>
+  <g stroke="#abfff0" fill="none" opacity=".17"><circle r="350" cx="480" cy="240"/><circle r="397" cx="480" cy="240"/><circle r="445" cx="480" cy="240"/></g>
+  <g transform="translate(201 73) rotate(-4 270 160)">
+    <rect x="19" y="19" width="530" height="330" rx="27" fill="#073d49" opacity=".42"/>
+    <rect width="530" height="330" rx="27" fill="#fff"/>
+    <path d="M0 85V27Q0 0 27 0H503Q530 0 530 27V85Z" fill="#94e8d5"/>
+    <path d="M83-14V37M447-14V37" stroke="#fff" stroke-linecap="round" stroke-width="23"/>
+    <g transform="translate(43 120)">
+      <path d="M0 0H444V169H0Z" fill="url(#cells)"/>
+      <g fill="#15968b"><rect width="53" height="48" rx="9"/><rect y="60" x="130" width="53" height="48" rx="9"/><rect x="195" width="53" height="48" rx="9"/><rect x="260" y="120" width="53" height="48" rx="9"/></g>
+    </g>
+  </g>
+  <circle cx="714" cy="325" r="88" fill="#ffda76" stroke="#086b64" stroke-width="11"/>
+  <path d="m673 325 30 29 51-58" fill="none" stroke="#075e58" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -3,7 +3,7 @@ title: "Yuki-Blog App"
 published: 2026-10-15
 draft: false
 order: 95
-description: "给软件2615 班写的 Flutter 班级应用。核心是动态课程表：周次自动推算、六种调课类型、与博客课表数据同源，改一次课表 App 自动同步，不用发版；标题栏照本站导航栏做了同款光感沉浸，自带应用内更新检查。"
+description: "软件 2615 班的 Flutter 应用。按教学周同步课表和临时调课，支持离线查看、考勤登记和 Excel 周表导出。"
 image: "https://opengraph.githubassets.com/1/cixiy1/Yuki-Blog-App"
 status: "developing"
 tags:
@@ -11,6 +11,7 @@ tags:
   - Dart
   - 校园
   - 课表
+  - 考勤
 link:
   - label: "GitHub"
     icon: "fa7-brands:github"
@@ -22,7 +23,11 @@ link:
 
 ## 项目简介
 
-**Yuki-Blog App**（应用显示名 **Yuki Blog**，Dart 包名 `yuki_blog_app`，应用 ID `com.yiyu14.yuki_blog_app`）是给软件2615 班写的班级应用，用 Flutter 开发，一套代码跑 Android / iOS / macOS / Windows / Web。当前已完成的核心模块是**动态课程表**——把博客上那套按周次自动推算、支持临时调课的课表搬到了 App 里。
+**Yuki-Blog App**（应用显示名 **Yuki Blog**，Dart 包名 `yuki_blog_app`，应用 ID `com.yiyu14.yuki_blog_app`）是给软件2615 班写的班级应用，用 Flutter 开发，一套代码跑 Android / iOS / macOS / Windows / Web。应用按教学周读取博客课表，支持临时调课和每周考勤。
+
+## 每周考勤
+
+进入课表后选择周次，按当天课程选取考勤节次。导出前可以核对人数、行数和总节数。名单和记录只保存在当前设备。另有[手机网页版](/projects/attendance/)，两端采用相同的导出规则，记录独立保存。
 
 ## 动态课程表
 

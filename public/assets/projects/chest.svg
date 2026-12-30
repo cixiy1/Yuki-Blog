@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="480" viewBox="0 0 960 480" role="img" aria-label="胸片多标签分类流程示意，不含患者影像或实测数据">
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#111a39"/><stop offset="1" stop-color="#154775"/></linearGradient>
+    <pattern id="dots" width="26" height="26" patternUnits="userSpaceOnUse"><circle cx="13" cy="13" r="1.5" fill="#68deef" opacity=".22"/></pattern>
+    <g id="lung">
+      <path d="M-20-55C-37-150-132-40-130 78Q-130 118-80 98L-26 74Q-8 67-20-55Z" fill="#68e6f6" fill-opacity=".23" stroke="#97f2ff" stroke-width="4"/>
+      <path d="M0-97V-21L-68 20-88 59M-49 8-58-31M-68 20-103 24" fill="none" stroke="#bcfbff" stroke-width="7" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <path d="M0 0H960V480H0Z" fill="url(#bg)"/><path d="M0 0H960V480H0Z" fill="url(#dots)"/>
+  <g transform="translate(316 240)">
+    <rect x="-207" y="-174" width="315" height="305" rx="25" fill="#235282" stroke="#5c90ca" transform="rotate(-7)"/>
+    <rect x="-165" y="-152" width="330" height="310" rx="25" fill="#142f54" stroke="#5adaef" stroke-width="3"/>
+    <use href="#lung"/><use href="#lung" transform="scale(-1 1)"/>
+  </g>
+  <path d="M500 240H588M567 219 588 240 567 261" stroke="#9ce8ff" stroke-width="7" stroke-linecap="round" fill="none"/>
+  <path d="M638 105h173M638 135h52M638 165h103M638 195h33M638 225h126M638 255h75M638 285h149M638 315h89M638 345h41M638 375h109" stroke="#77e4ff" stroke-width="15" stroke-linecap="round"/>
+</svg>

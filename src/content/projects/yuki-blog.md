@@ -3,7 +3,7 @@ title: "雪穗博客（本站）"
 published: 2026-08-08
 draft: false
 order: 90
-description: "本站源码：基于 Astro + Firefly 主题二次开发的静态博客，托管在 Cloudflare Pages，推送即自动上线。"
+description: "以 Astro 和 Firefly 为基础，结合 Vue 管理端、Cloudflare Workers 与 D1，管理文章、项目、评论和班级课表。"
 image: "https://opengraph.githubassets.com/1/cixiy1/Yuki-blog"
 status: "published"
 tags:
@@ -21,7 +21,7 @@ link:
 
 ## 关于本站
 
-**雪穗博客**（Yuki Blog）是一个基于 **Astro** 构建、托管在 **Cloudflare Pages** 上的静态博客。主题来自开源项目 [Firefly](https://github.com/CuteLeaf/Firefly)（Fuwari 的二次开发），并在此基础上做了持续的个性化改造。
+**雪穗博客**（Yuki Blog）是一个基于 **Astro** 构建的个人博客。主题来自开源项目 [Firefly](https://github.com/CuteLeaf/Firefly)（Fuwari 的二次开发），并在此基础上做了持续的个性化改造。
 
 ## 技术栈
 
@@ -29,7 +29,7 @@ link:
 - **Svelte + TypeScript** —— 交互组件
 - **Tailwind CSS** —— 样式方案
 - **Pagefind** —— 客户端全文搜索
-- **Cloudflare Pages** —— 托管，推送 `main` 即自动构建上线
+- **Vue、Cloudflare Workers 与 D1** —— 管理后台、账号、草稿与评论
 
 ## 自建内容
 
@@ -41,6 +41,6 @@ link:
 ## 本地运行
 
 ```bash
-corepack pnpm@9.14.4 install
-corepack pnpm@9.14.4 dev
+pnpm install
+pnpm dev
 ```

@@ -36,7 +36,9 @@ const projectMeta = projects.map((p) => ({
 }));
 
 // 筛选：显示全部已知状态（带图标）
-const statusFilters = PROJECT_STATUS_KEYS.map((key) => {
+const statusFilters = PROJECT_STATUS_KEYS.filter((key) =>
+	projectMeta.some((project) => project.status === key),
+).map((key) => {
 	const meta = getProjectStatusMeta(key);
 	return { key, label: meta.label, icon: meta.icon };
 });
@@ -57,7 +59,7 @@ const statusFilters = PROJECT_STATUS_KEYS.map((key) => {
 			</div>
 			<div class="page-count" aria-label={title}>
 				<Icon name="material-symbols:rocket-launch" />
-				<strong>{projectMeta.length}</strong>
+				<strong data-project-count aria-live="polite" aria-atomic="true">{projectMeta.length}</strong>
 				<span>{title}</span>
 			</div>
 		<!-- 搜索 + 状态筛选（标题面板内，整行；搜索与筛选分两行） -->
@@ -68,7 +70,8 @@ const statusFilters = PROJECT_STATUS_KEYS.map((key) => {
 					class="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 dark:text-neutral-500 text-lg pointer-events-none"
 				/>
 				<input
-					type="text"
+					type="search"
+					aria-label={i18n(I18nKey.projectSearch)}
 					data-search
 					placeholder={i18n(I18nKey.projectSearch)}
 					class="w-full pl-10 pr-4 py-2 rounded-xl border border-(--line-divider) bg-transparent text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 dark:placeholder-neutral-500 focus:border-(--primary) focus:ring-1 focus:ring-(--primary) outline-none transition-all duration-200 text-sm"
@@ -76,7 +79,7 @@ const statusFilters = PROJECT_STATUS_KEYS.map((key) => {
 			</div>
 			<div class="flex flex-wrap items-center gap-2">
 				<button
-					data-status="all"
+					data-status="all" aria-pressed="true"
 					class="category-pill px-3 py-1.5 rounded-full text-sm font-medium transition-colors duration-200"
 					data-active
 				>
@@ -84,7 +87,7 @@ const statusFilters = PROJECT_STATUS_KEYS.map((key) => {
 				</button>
 				{statusFilters.map((s) => (
 					<button
-						data-status={s.key}
+						data-status={s.key} aria-pressed="false"
 						class="category-pill px-3 py-1.5 rounded-full text-sm font-medium transition-colors duration-200 inline-flex items-center gap-1.5"
 					>
 						{s.icon && <Icon name={s.icon} class="text-base" />}
@@ -97,7 +100,7 @@ const statusFilters = PROJECT_STATUS_KEYS.map((key) => {
 
 		<!-- 内容面板：项目卡片网格 -->
 		{projectMeta.length > 0 ? (
-			<div class="card-grid" style="--card-grid-min-width: 320px">
+			<div class="card-grid" style="--card-grid-min-width: min(320px, 100%)">
 				{projectMeta.map((p) => (
 					<ProjectCard
 						id={p.id}
@@ -142,10 +145,10 @@ const statusFilters = PROJECT_STATUS_KEYS.map((key) => {
 					const button = e.target.closest("button");
 					if (!button) return;
 					this.selectedStatus = button.dataset.status;
-					this.querySelectorAll("button").forEach((b) =>
-						b.removeAttribute("data-active"),
-					);
-					button.setAttribute("data-active", "");
+					this.querySelectorAll("button").forEach((b) => {
+						b.toggleAttribute("data-active", b === button);
+						b.setAttribute("aria-pressed", String(b === button));
+					});
 					this.applyFilters();
 				}
 				handleInput() {
@@ -157,7 +160,7 @@ const statusFilters = PROJECT_STATUS_KEYS.map((key) => {
 					const input = this.querySelector("[data-search]");
 					const query = (input?.value || "").toLowerCase().trim();
 					const cards = container.querySelectorAll(".project-card");
-					let hasVisible = false;
+					let visible = 0;
 					cards.forEach((card) => {
 						const statusMatch =
 							this.selectedStatus === "all" ||
@@ -176,11 +179,15 @@ const statusFilters = PROJECT_STATUS_KEYS.map((key) => {
 							tags.includes(query);
 						if (statusMatch && searchMatch) {
 							card.style.display = "";
-							hasVisible = true;
+							visible += 1;
 						} else {
 							card.style.display = "none";
 						}
 					});
+					const count = container.querySelector("[data-project-count]");
+					if (count) count.textContent = visible === cards.length
+						? String(visible) : [visible, cards.length].join(" / ");
+					const hasVisible = visible > 0;
 					const empty = container.querySelector(".projects-empty");
 					if (empty) {
 						empty.classList.toggle("hidden", hasVisible);

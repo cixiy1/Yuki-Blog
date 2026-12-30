@@ -94,7 +94,7 @@ const coverClass = gridCoverFullWidth
   <div class="post-card-content p-4 flex flex-col flex-1 min-h-0">
     <a
       href={detailUrl}
-      class="post-card-title font-bold text-[1.35rem] leading-[1.75rem] text-black/90 dark:text-white/90 line-clamp-1 hover:text-(--primary) transition-colors flex-1 min-w-0"
+      class="post-card-title font-bold text-[1.35rem] leading-[1.75rem] text-black/90 dark:text-white/90 line-clamp-2 hover:text-(--primary) transition-colors min-w-0 [overflow-wrap:anywhere]"
     >
       {title}
     </a>
@@ -114,7 +114,7 @@ const coverClass = gridCoverFullWidth
           <div class="meta-icon">
             <Icon name="material-symbols:tag-rounded" class="text-xl" />
           </div>
-          <span class="flex flex-row flex-nowrap items-center">
+          <span class="flex flex-row flex-wrap items-center">
             {visibleTags.map((tag, i) => (
               <span class="flex items-center">
                 {i !== 0 && (
